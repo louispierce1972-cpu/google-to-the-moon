@@ -14458,6 +14458,23 @@ tr.row-selected td {
 .bs2-footer-l{line-height:1.4}
 .bs2-footer-r{text-align:right;font-size:9px}
 
+/* ═══════ BANK STATEMENT v4 MULTI-CURRENCY & NEOMODERN ═══════ */
+.bs-section-title{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#818cf8;margin:6px 0 2px;display:flex;align-items:center;gap:6px}
+.bs-btn-group{display:inline-flex;border-radius:4px;overflow:hidden;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03)}
+.bs-btn-group .bs-toggle-btn{padding:4px 9px;font-size:10px;border:none;background:transparent;color:#9ca3af;cursor:pointer;transition:all .12s}
+.bs-btn-group .bs-toggle-btn:hover{background:rgba(255,255,255,.07);color:#fff}
+.bs-btn-group .bs-toggle-btn.active{background:rgba(129,140,248,.2);color:#a5b4fc;font-weight:600}
+.bs-color-picker-wrap{display:inline-flex;align-items:center;gap:6px;height:28px}
+.bs-color-input{width:28px;height:28px;padding:0;border:1px solid rgba(255,255,255,.15);border-radius:4px;cursor:pointer;background:transparent}
+.bs-color-preset{width:18px;height:18px;border-radius:3px;border:1px solid rgba(255,255,255,.2);cursor:pointer;transition:transform .12s}
+.bs-color-preset:hover{transform:scale(1.15)}
+.bs-autofill-btn{height:28px;padding:0 12px;font-size:11px;font-weight:600;border:1px solid rgba(168,85,247,.4);border-radius:4px;background:rgba(168,85,247,.15);color:#d8b4fe;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.bs-autofill-btn:hover{background:rgba(168,85,247,.28);border-color:rgba(168,85,247,.6)}
+.bs-fx-pill{display:inline-block;padding:1px 5px;border-radius:3px;font-size:8px;font-weight:500;background:rgba(245,158,11,.1);color:#d97706;border:1px solid rgba(245,158,11,.2);margin-top:2px}
+.bs-cat-badge{display:inline-block;padding:1px 6px;border-radius:10px;font-size:8px;font-weight:600;text-transform:uppercase;letter-spacing:.3px;background:#f3f4f6;color:#4b5563;margin-right:4px}
+.bs-neo-stat-card{flex:1;background:#fff;border-radius:8px;padding:12px 16px;box-shadow:0 1px 3px rgba(0,0,0,.06);border:1px solid #f0f0f0}
+.bs-neo-tx-row:hover{background:#f9fafb}
+
 /* ═══════ BASE SUBTRACT MODAL ═══════ */
 .pz-btn-subtract{background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;border:none;border-radius:6px;padding:7px 16px;font-size:12px;font-weight:700;font-family:var(--font-sans);cursor:pointer;letter-spacing:.5px;transition:all .15s;white-space:nowrap}
 .pz-btn-subtract:hover{background:linear-gradient(135deg,#6d28d9,#5b21b6);transform:translateY(-1px)}
@@ -29376,6 +29393,23 @@ tr.row-selected td {
 .bs2-footer{display:flex;justify-content:space-between;align-items:flex-end;margin-top:20px;padding-top:10px;border-top:1px solid #ccc;font-size:8px;color:#888}
 .bs2-footer-l{line-height:1.4}
 .bs2-footer-r{text-align:right;font-size:9px}
+
+/* ═══════ BANK STATEMENT v4 MULTI-CURRENCY & NEOMODERN ═══════ */
+.bs-section-title{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#818cf8;margin:6px 0 2px;display:flex;align-items:center;gap:6px}
+.bs-btn-group{display:inline-flex;border-radius:4px;overflow:hidden;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03)}
+.bs-btn-group .bs-toggle-btn{padding:4px 9px;font-size:10px;border:none;background:transparent;color:#9ca3af;cursor:pointer;transition:all .12s}
+.bs-btn-group .bs-toggle-btn:hover{background:rgba(255,255,255,.07);color:#fff}
+.bs-btn-group .bs-toggle-btn.active{background:rgba(129,140,248,.2);color:#a5b4fc;font-weight:600}
+.bs-color-picker-wrap{display:inline-flex;align-items:center;gap:6px;height:28px}
+.bs-color-input{width:28px;height:28px;padding:0;border:1px solid rgba(255,255,255,.15);border-radius:4px;cursor:pointer;background:transparent}
+.bs-color-preset{width:18px;height:18px;border-radius:3px;border:1px solid rgba(255,255,255,.2);cursor:pointer;transition:transform .12s}
+.bs-color-preset:hover{transform:scale(1.15)}
+.bs-autofill-btn{height:28px;padding:0 12px;font-size:11px;font-weight:600;border:1px solid rgba(168,85,247,.4);border-radius:4px;background:rgba(168,85,247,.15);color:#d8b4fe;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.bs-autofill-btn:hover{background:rgba(168,85,247,.28);border-color:rgba(168,85,247,.6)}
+.bs-fx-pill{display:inline-block;padding:1px 5px;border-radius:3px;font-size:8px;font-weight:500;background:rgba(245,158,11,.1);color:#d97706;border:1px solid rgba(245,158,11,.2);margin-top:2px}
+.bs-cat-badge{display:inline-block;padding:1px 6px;border-radius:10px;font-size:8px;font-weight:600;text-transform:uppercase;letter-spacing:.3px;background:#f3f4f6;color:#4b5563;margin-right:4px}
+.bs-neo-stat-card{flex:1;background:#fff;border-radius:8px;padding:12px 16px;box-shadow:0 1px 3px rgba(0,0,0,.06);border:1px solid #f0f0f0}
+.bs-neo-tx-row:hover{background:#f9fafb}
 
 /* ═══════ BASE SUBTRACT MODAL ═══════ */
 .pz-btn-subtract{background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;border:none;border-radius:6px;padding:7px 16px;font-size:12px;font-weight:700;font-family:var(--font-sans);cursor:pointer;letter-spacing:.5px;transition:all .15s;white-space:nowrap}
