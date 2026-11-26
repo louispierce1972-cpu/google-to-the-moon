@@ -251,7 +251,7 @@ function _bsPreviewClassic() {
         acctRowsHTML += '<tr><td ' + S + '="font-size:9px;font-weight:600;padding:2px 12px 2px 0;color:#555;white-space:nowrap">' + _bsE(r.label) + '</td><td ' + S + '="font-size:9px;padding:2px 0;font-weight:500">' + _bsE(r.val) + '</td></tr>';
     });
 
-    var P = '<div class="bs2-wrap"><div id="bs-page" ' + S + '="width:794px;min-height:1123px;background:#fff;padding:0;font-family:\'Hiragino Kaku Gothic Pro\',\'Meiryo\',Helvetica,Arial,sans-serif;color:#222;box-shadow:0 4px 24px rgba(0,0,0,.35);box-sizing:border-box">';
+    var P = '<div class="bs2-wrap"><div id="bs-page" ' + S + '="width:794px;min-height:1123px;background:#fff;padding:0;font-family:\'Hiragino Kaku Gothic Pro\',\'Meiryo\',Helvetica,Arial,sans-serif;color:#222;box-shadow:0 4px 24px rgba(0,0,0,.35);box-sizing:border-box;margin:0 auto;flex-shrink:0">';
     P += '<div ' + S + '="height:4px;background:' + color + '"></div>';
     P += '<div ' + S + '="padding:22px 36px 14px;display:flex;justify-content:space-between;align-items:flex-start">';
     P += '<div>' + logo + '<div ' + S + '="font-size:8px;color:#888;margin-top:5px;line-height:1.4">' + _bsE(bank.name) + '<br>' + _bsE(bank.addr) + '<br>Tel: ' + _bsE(bank.phone) + '</div></div>';
@@ -327,7 +327,7 @@ function _bsPreviewNeobank() {
         pills += '<div ' + S + '="background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:6px 10px"><div ' + S + '="font-size:7px;color:#6b7280;text-transform:uppercase;font-weight:600">' + _bsE(r.label) + '</div><div ' + S + '="font-size:10px;font-weight:700;color:#111827;margin-top:1px">' + _bsE(r.val) + '</div></div>';
     });
 
-    var P = '<div class="bs2-wrap"><div id="bs-page" ' + S + '="width:794px;min-height:1123px;background:#ffffff;padding:32px 36px;font-family:\'Inter\',-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,sans-serif;color:#111827;box-shadow:0 10px 30px rgba(0,0,0,.15);box-sizing:border-box;border-radius:8px">';
+    var P = '<div class="bs2-wrap"><div id="bs-page" ' + S + '="width:794px;min-height:1123px;background:#ffffff;padding:32px 36px;font-family:\'Inter\',-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,sans-serif;color:#111827;box-shadow:0 10px 30px rgba(0,0,0,.15);box-sizing:border-box;border-radius:8px;margin:0 auto;flex-shrink:0">';
 
     // Neobank Modern Header
     P += '<div ' + S + '="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">';
@@ -366,6 +366,16 @@ function _bsPreviewNeobank() {
 
 function _bsPreview() {
     return _BS.layoutStyle === 'neobank' ? _bsPreviewNeobank() : _bsPreviewClassic();
+}
+
+function _bsPreviewEmptyHTML() {
+    return '<div class="bs2-wrap bs2-wrap-empty">' +
+        '<div class="bs-empty-state">' +
+        '<div class="bs-empty-icon">🏦</div>' +
+        '<div class="bs-empty-title">Official Bank Statement Preview</div>' +
+        '<div class="bs-empty-desc">Configure region, bank institution, account requisites, and transaction parameters on the left, then click <b>⚡ GENERATE STATEMENT</b> to render the complete document.</div>' +
+        '<div class="bs-empty-hint">A4 Vector Document · Real-Time Preview</div>' +
+        '</div></div>';
 }
 
 // ──────────────────────────────────────────
@@ -432,7 +442,7 @@ function _renderBankStatementGenerator() {
     });
 
     area.innerHTML =
-        '<div class="ck-container">' +
+        '<div class="ck-container bs-ck-container">' +
         '<div class="ck-header"><div class="ck-title"><span class="ck-icon">🏦</span><span>BANK STATEMENT GENERATOR</span></div><div class="ck-modes">' + mh + '</div></div>' +
         '<div class="ck-proto-bar"><span class="ck-proto-label">Type:</span>' +
         '<button class="ck-proto-btn ' + (gen.type === 'tepco' ? 'active' : '') + '" data-billtype="tepco">⚡ TEPCO Electricity</button>' +
@@ -443,8 +453,12 @@ function _renderBankStatementGenerator() {
         '<button class="ck-proto-btn ' + (gen.type === 'bankstatement' ? 'active' : '') + '" data-billtype="bankstatement">🏦 Bank Statement</button>' +
         '<button class="ck-proto-btn ' + (gen.type === 'cleanname' ? 'active' : '') + '" data-billtype="cleanname">🧹 Clean Name</button></div>' +
 
+        '<div class="bs-workspace">' +
+        // Left Column: Scrollable Settings Form
+        '<div class="bs-sidebar-col">' +
         '<div class="bs-form">' +
-        // Row 1: Country Presets & Bank & Logo & Autofill
+
+        // Section 1: Regional Preset & Branding
         '<div class="bs-section-title">🌍 1. REGIONAL PRESET & BRANDING</div>' +
         '<div class="bs-form-row" style="margin-bottom:6px">' +
         '<div style="display:flex;gap:4px;flex-wrap:wrap;flex:1">' + countryButtons + '</div>' +
@@ -452,90 +466,135 @@ function _renderBankStatementGenerator() {
         '</div>' +
 
         '<div class="bs-form-row">' +
-        '<div class="bs-fg"><label class="bs-label">Bank Institution</label><select class="bs-select" id="bs-bank">' + bOpts + '</select></div>' +
-        '<div class="bs-fg bs-fg-sm"><label class="bs-label">Currency</label><select class="bs-select" id="bs-currency">' + curOpts + '</select></div>' +
-        '<div class="bs-fg bs-fg-sm"><label class="bs-label">Term Display</label><select class="bs-select" id="bs-termmode">' +
+        '<div class="bs-fg" style="flex:1;min-width:170px"><label class="bs-label">Bank Institution</label><select class="bs-select" id="bs-bank">' + bOpts + '</select></div>' +
+        '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:110px"><label class="bs-label">Currency</label><select class="bs-select" id="bs-currency">' + curOpts + '</select></div>' +
+        '</div>' +
+
+        '<div class="bs-form-row">' +
+        '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:140px"><label class="bs-label">Term Display</label><select class="bs-select" id="bs-termmode">' +
         '<option value="bilingual"' + (_BS.termMode === 'bilingual' ? ' selected' : '') + '>Bilingual (Local / EN)</option>' +
         '<option value="local"' + (_BS.termMode === 'local' ? ' selected' : '') + '>Local language only</option>' +
         '<option value="english"' + (_BS.termMode === 'english' ? ' selected' : '') + '>English only</option>' +
         '</select></div>' +
-        '<div class="bs-fg bs-fg-sm"><label class="bs-label">Date Format</label><select class="bs-select" id="bs-dateformat">' + dfOpts + '</select></div>' +
-        '<div class="bs-fg bs-fg-sm"><label class="bs-label">Layout Style</label><select class="bs-select" id="bs-layout">' +
+        '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:130px"><label class="bs-label">Date Format</label><select class="bs-select" id="bs-dateformat">' + dfOpts + '</select></div>' +
+        '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:110px"><label class="bs-label">Layout Style</label><select class="bs-select" id="bs-layout">' +
         '<option value="classic"' + (_BS.layoutStyle === 'classic' ? ' selected' : '') + '>Classic Bank</option>' +
         '<option value="neobank"' + (_BS.layoutStyle === 'neobank' ? ' selected' : '') + '>Modern Neobank</option>' +
         '</select></div>' +
-        '<div class="bs-fg bs-fg-sm"><label class="bs-label">Brand Color</label><div class="bs-color-picker-wrap"><input type="color" class="bs-color-input" id="bs-brand-color" value="' + _BS.brandColor + '">' + colorDotsHTML + '</div></div>' +
-        '<label class="bs-logo-btn" style="margin-top:auto">' + (_BS.logoImage ? '✅ Custom Logo' : '📁 Upload Logo') + '<input type="file" id="bs-logo-input" accept="image/*" hidden></label>' +
         '</div>' +
 
-        // Row 2: Holder & Account Details
+        '<div class="bs-form-row" style="align-items:center;justify-content:space-between">' +
+        '<div class="bs-fg" style="flex:1"><label class="bs-label">Brand Color</label><div class="bs-color-picker-wrap"><input type="color" class="bs-color-input" id="bs-brand-color" value="' + _BS.brandColor + '">' + colorDotsHTML + '</div></div>' +
+        '<label class="bs-logo-btn">' + (_BS.logoImage ? '✅ Custom Logo' : '📁 Upload Logo') + '<input type="file" id="bs-logo-input" accept="image/*" hidden></label>' +
+        '</div>' +
+
+        // Section 2: Account Holder & Requisites
         '<div class="bs-section-title">👤 2. ACCOUNT HOLDER & REQUISITES</div>' +
         '<div class="bs-form-row">' +
-        '<div class="bs-fg"><label class="bs-label">Full Name</label><input class="bs-input" id="bs-name" value="' + _bsE(_BS.holderName) + '"></div>' +
-        '<div class="bs-fg"><label class="bs-label">Card Number</label><input class="bs-input" id="bs-card" value="' + _bsE(_BS.cardNumber) + '"></div>' +
-        '<div class="bs-fg bs-fg-sm"><label class="bs-label">Account Type</label><input class="bs-input" id="bs-actype" value="' + _bsE(_BS.accountType) + '"></div>' +
-        '<div class="bs-fg bs-fg-sm"><label class="bs-label">Date Opened</label><input class="bs-input" id="bs-opened" value="' + _bsE(_BS.dateOpened) + '"></div>' +
+        '<div class="bs-fg" style="flex:1;min-width:170px"><label class="bs-label">Full Name</label><input class="bs-input" id="bs-name" value="' + _bsE(_BS.holderName) + '"></div>' +
+        '<div class="bs-fg" style="flex:1;min-width:140px"><label class="bs-label">Card Number</label><input class="bs-input" id="bs-card" value="' + _bsE(_BS.cardNumber) + '"></div>' +
         '</div>' +
 
         '<div class="bs-form-row">' +
-        '<div class="bs-fg"><label class="bs-label">Primary ID (' + _bsE(bankCur.bsbLabel || 'Routing / Sort / BSB') + ')</label><input class="bs-input" id="bs-routing" value="' + _bsE(_BS.routingNumber) + '"></div>' +
-        '<div class="bs-fg"><label class="bs-label">Account #</label><input class="bs-input" id="bs-acct" value="' + _bsE(_BS.accountNumber) + '"></div>' +
-        '<div class="bs-fg"><label class="bs-label">IBAN (EU/UK/INT)</label><input class="bs-input" id="bs-iban" placeholder="Optional" value="' + _bsE(_BS.iban || '') + '"></div>' +
-        '<div class="bs-fg bs-fg-sm"><label class="bs-label">BIC / SWIFT</label><input class="bs-input" id="bs-bic" placeholder="Optional" value="' + _bsE(_BS.bic || '') + '"></div>' +
+        '<div class="bs-fg" style="flex:1;min-width:140px"><label class="bs-label">Account Type</label><input class="bs-input" id="bs-actype" value="' + _bsE(_BS.accountType) + '"></div>' +
+        '<div class="bs-fg" style="flex:1;min-width:120px"><label class="bs-label">Date Opened</label><input class="bs-input" id="bs-opened" value="' + _bsE(_BS.dateOpened) + '"></div>' +
         '</div>' +
 
         '<div class="bs-form-row">' +
-        '<div class="bs-fg"><label class="bs-label">Address Line 1</label><input class="bs-input" id="bs-addr1" value="' + _bsE(_BS.address1) + '"></div>' +
-        '<div class="bs-fg bs-fg-sm"><label class="bs-label">Address Line 2</label><input class="bs-input" id="bs-addr2" value="' + _bsE(_BS.address2) + '"></div>' +
-        '<div class="bs-fg bs-fg-sm"><label class="bs-label">City</label><input class="bs-input" id="bs-city" value="' + _bsE(_BS.city) + '"></div>' +
-        '<div class="bs-fg bs-fg-sm"><label class="bs-label">State / Region</label><input class="bs-input" id="bs-state" value="' + _bsE(_BS.state) + '"></div>' +
-        '<div class="bs-fg bs-fg-sm"><label class="bs-label">ZIP / Postal</label><input class="bs-input" id="bs-zip" value="' + _bsE(_BS.zip) + '"></div>' +
+        '<div class="bs-fg" style="flex:1;min-width:140px"><label class="bs-label">Primary ID (' + _bsE(bankCur.bsbLabel || 'Routing / Sort / BSB') + ')</label><input class="bs-input" id="bs-routing" value="' + _bsE(_BS.routingNumber) + '"></div>' +
+        '<div class="bs-fg" style="flex:1;min-width:120px"><label class="bs-label">Account #</label><input class="bs-input" id="bs-acct" value="' + _bsE(_BS.accountNumber) + '"></div>' +
         '</div>' +
 
-        // Row 3: Transaction Engine & FX Traveler Setup
+        '<div class="bs-form-row">' +
+        '<div class="bs-fg" style="flex:1;min-width:150px"><label class="bs-label">IBAN (EU/UK/INT)</label><input class="bs-input" id="bs-iban" placeholder="Optional" value="' + _bsE(_BS.iban || '') + '"></div>' +
+        '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:100px"><label class="bs-label">BIC / SWIFT</label><input class="bs-input" id="bs-bic" placeholder="Optional" value="' + _bsE(_BS.bic || '') + '"></div>' +
+        '</div>' +
+
+        '<div class="bs-form-row">' +
+        '<div class="bs-fg" style="flex:1;min-width:100%"><label class="bs-label">Address Line 1</label><input class="bs-input" id="bs-addr1" value="' + _bsE(_BS.address1) + '"></div>' +
+        '</div>' +
+
+        '<div class="bs-form-row">' +
+        '<div class="bs-fg" style="flex:1;min-width:100%"><label class="bs-label">Address Line 2</label><input class="bs-input" id="bs-addr2" value="' + _bsE(_BS.address2) + '"></div>' +
+        '</div>' +
+
+        '<div class="bs-form-row">' +
+        '<div class="bs-fg" style="flex:1;min-width:90px"><label class="bs-label">City</label><input class="bs-input" id="bs-city" value="' + _bsE(_BS.city) + '"></div>' +
+        '<div class="bs-fg" style="flex:1;min-width:90px"><label class="bs-label">State / Region</label><input class="bs-input" id="bs-state" value="' + _bsE(_BS.state) + '"></div>' +
+        '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:80px"><label class="bs-label">ZIP / Postal</label><input class="bs-input" id="bs-zip" value="' + _bsE(_BS.zip) + '"></div>' +
+        '</div>' +
+
+        // Section 3: Transaction Engine & FX Traveler Setup
         '<div class="bs-section-title">✈️ 3. TRANSACTIONS GENERATOR & FX TRAVELER MODE</div>' +
         '<div class="bs-form-row">' +
-        '<div class="bs-fg bs-fg-sm"><label class="bs-label">Scenario Preset</label><select class="bs-select" id="bs-scenario">' +
+        '<div class="bs-fg" style="flex:1;min-width:100%"><label class="bs-label">Scenario Preset</label><select class="bs-select" id="bs-scenario">' +
         '<option value="everyday"' + (_BS.scenario === 'everyday' ? ' selected' : '') + '>🛒 Everyday (Supermarket, Gas, Cafes)</option>' +
         '<option value="travel"' + (_BS.scenario === 'travel' ? ' selected' : '') + '>✈️ Travel (Hotels, Flights, Grab/Uber, Duty Free)</option>' +
         '<option value="business"' + (_BS.scenario === 'business' ? ' selected' : '') + '>💼 Business / SaaS (AWS, Google, OpenAI, Slack)</option>' +
         '<option value="subscriptions"' + (_BS.scenario === 'subscriptions' ? ' selected' : '') + '>🔄 Subscriptions (Netflix, Spotify, Apple, ChatGPT)</option>' +
         '<option value="mixed"' + (_BS.scenario === 'mixed' ? ' selected' : '') + '>🔀 Mixed Realistic Balance</option>' +
         '</select></div>' +
+        '</div>' +
 
-        '<div class="bs-fg bs-fg-sm" style="display:flex;flex-direction:column;justify-content:flex-end">' +
+        '<div class="bs-form-row" style="align-items:center">' +
+        '<div class="bs-fg" style="flex:1;min-width:160px">' +
         '<label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#f59e0b;cursor:pointer;height:28px">' +
         '<input type="checkbox" id="bs-traveler-mode" ' + (_BS.travelerMode ? 'checked' : '') + '> 🌐 Traveler Multi-Currency (FX)' +
         '</label></div>' +
+        '</div>' +
 
-        '<div class="bs-fg bs-fg-sm"><label class="bs-label">FX Settlement Mode</label><select class="bs-select" id="bs-fxmode">' +
+        '<div class="bs-form-row">' +
+        '<div class="bs-fg" style="flex:1;min-width:150px"><label class="bs-label">FX Settlement Mode</label><select class="bs-select" id="bs-fxmode">' +
         '<option value="markup"' + (_BS.fxSettlementMode === 'markup' ? ' selected' : '') + '>Bank FX Fee (+1.5%)</option>' +
         '<option value="direct"' + (_BS.fxSettlementMode === 'direct' ? ' selected' : '') + '>Direct Interbank Rate</option>' +
         '<option value="subaccount"' + (_BS.fxSettlementMode === 'subaccount' ? ' selected' : '') + '>Multi-Currency Pocket (0% Fee)</option>' +
         '</select></div>' +
-
-        '<div class="bs-fg bs-fg-sm"><label class="bs-label">POS Truncation</label><select class="bs-select" id="bs-trunc">' +
+        '<div class="bs-fg" style="flex:1;min-width:140px"><label class="bs-label">POS Truncation</label><select class="bs-select" id="bs-trunc">' +
         '<option value="0"' + (_BS.truncationLength === 0 ? ' selected' : '') + '>Full Descriptors</option>' +
         '<option value="22"' + (_BS.truncationLength === 22 ? ' selected' : '') + '>22 chars (POS terminal)</option>' +
         '<option value="28"' + (_BS.truncationLength === 28 ? ' selected' : '') + '>28 chars (ATM/Standard)</option>' +
         '<option value="35"' + (_BS.truncationLength === 35 ? ' selected' : '') + '>35 chars (Banking network)</option>' +
         '</select></div>' +
-
-        '<div class="bs-fg bs-fg-sm"><label class="bs-label">Opening Balance</label><input type="number" class="bs-input" id="bs-openbal" placeholder="Auto" value="' + (_BS.openingBalance || '') + '"></div>' +
-        '<div class="bs-fg bs-fg-sm"><label class="bs-label">Date From</label><input type="date" class="bs-input" id="bs-from" value="' + _BS.dateFrom + '"></div>' +
-        '<div class="bs-fg bs-fg-sm"><label class="bs-label">Date To</label><input type="date" class="bs-input" id="bs-to" value="' + _BS.dateTo + '"></div>' +
         '</div>' +
 
-        // Row 4: Action Buttons (GENERATE, DOWNLOAD PDF, DOWNLOAD PNG)
-        '<div class="bs-form-row" style="margin-top:6px;padding-top:8px;border-top:1px solid rgba(255,255,255,.07)">' +
-        '<button class="bs-gen-btn" id="bs-generate">⚡ GENERATE STATEMENT</button>' +
-        (_BS.generated ?
-            '<button class="bs-pdf-btn" id="bs-dl-pdf">📄 Download PDF</button>' +
-            '<button class="bs-pdf-btn" id="bs-dl-png" style="background:rgba(59,130,246,.15);border-color:rgba(59,130,246,.3);color:#60a5fa">📥 Download PNG</button>' : '') +
-        '</div></div>' +
+        '<div class="bs-form-row">' +
+        '<div class="bs-fg" style="flex:1;min-width:110px"><label class="bs-label">Opening Balance</label><input type="number" class="bs-input" id="bs-openbal" placeholder="Auto" value="' + (_BS.openingBalance || '') + '"></div>' +
+        '<div class="bs-fg" style="flex:1;min-width:110px"><label class="bs-label">Date From</label><input type="date" class="bs-input" id="bs-from" value="' + _BS.dateFrom + '"></div>' +
+        '<div class="bs-fg" style="flex:1;min-width:110px"><label class="bs-label">Date To</label><input type="date" class="bs-input" id="bs-to" value="' + _BS.dateTo + '"></div>' +
+        '</div>' +
 
-        (_BS.generated ? _bsPreview() : '') +
-        '</div>';
+        // Section 4: Action Buttons (GENERATE, DOWNLOAD PDF, DOWNLOAD PNG)
+        '<div class="bs-form-actions" style="margin-top:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;gap:8px">' +
+        '<button class="bs-gen-btn" id="bs-generate" style="width:100%;height:32px;font-size:12px">⚡ GENERATE STATEMENT</button>' +
+        (_BS.generated ?
+            '<div style="display:flex;gap:8px;width:100%">' +
+            '<button class="bs-pdf-btn" id="bs-dl-pdf" style="flex:1;height:32px;display:inline-flex;align-items:center;justify-content:center;gap:6px">📄 Download PDF</button>' +
+            '<button class="bs-pdf-btn" id="bs-dl-png" style="flex:1;height:32px;background:rgba(59,130,246,.15);border-color:rgba(59,130,246,.3);color:#60a5fa;display:inline-flex;align-items:center;justify-content:center;gap:6px">📥 Download PNG</button>' +
+            '</div>' : '') +
+        '</div>' +
+
+        '</div>' + // .bs-form
+        '</div>' + // .bs-sidebar-col
+
+        // Right Column: Pinned / Wide Document Preview
+        '<div class="bs-preview-col">' +
+        '<div class="bs-preview-header">' +
+        '<div class="bs-preview-header-title">' +
+        '<span>📄</span><span>Statement Preview</span>' +
+        '<span class="bs-preview-pill">' + (_BS.layoutStyle === 'neobank' ? 'Modern Neobank' : 'Classic Bank') + '</span>' +
+        '<span class="bs-preview-pill bs-pill-cur">' + _bsE(_BS.accountCurrency) + '</span>' +
+        '</div>' +
+        (_BS.generated ?
+            '<div class="bs-preview-header-actions">' +
+            '<button class="bs-header-act-btn" id="bs-header-dl-pdf" title="Download PDF">📄 PDF</button>' +
+            '<button class="bs-header-act-btn" id="bs-header-dl-png" title="Download PNG">📥 PNG</button>' +
+            '</div>' : '') +
+        '</div>' +
+        (_BS.generated ? _bsPreview() : _bsPreviewEmptyHTML()) +
+        '</div>' + // .bs-preview-col
+
+        '</div>' + // .bs-workspace
+        '</div>'; // .ck-container
 
     _bsBind();
 }
@@ -821,4 +880,10 @@ function _bsBind() {
             toast('PDF Generation error: ' + e.message, 'error');
         });
     });
+
+    // Preview Header Quick Actions
+    var hPdf = document.getElementById('bs-header-dl-pdf');
+    if (hPdf && dlPdf) hPdf.addEventListener('click', function () { dlPdf.click(); });
+    var hPng = document.getElementById('bs-header-dl-png');
+    if (hPng && dlPng) hPng.addEventListener('click', function () { dlPng.click(); });
 }

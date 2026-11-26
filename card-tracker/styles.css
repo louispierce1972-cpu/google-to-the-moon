@@ -29351,26 +29351,403 @@ tr.row-selected td {
 .zp-counter-under{color:#6b7280}
 
 /* ═══════════════════════════════════════════
-   BANK STATEMENT GENERATOR v2
+   BANK STATEMENT GENERATOR v4 — TWO-COLUMN LAYOUT
    ═══════════════════════════════════════════ */
-.bs-form{display:flex;flex-direction:column;gap:6px;margin-top:6px;padding:8px 10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);border-radius:6px}
-.bs-form-row{display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap}
-.bs-fg{flex:1;min-width:120px;display:flex;flex-direction:column;gap:2px}
-.bs-fg-sm{flex:0 0 auto;min-width:80px}
-.bs-label{font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.5px}
-.bs-input{height:28px;padding:2px 8px;font-size:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:4px;color:#e5e7eb;outline:none;font-family:inherit;box-sizing:border-box;width:100%}
-.bs-input:focus{border-color:rgba(129,140,248,.4)}
-.bs-select{height:28px;padding:2px 6px;font-size:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:4px;color:#e5e7eb;outline:none;font-family:inherit}
-.bs-country-btn{padding:4px 12px;font-size:11px;font-weight:600;border:1px solid rgba(255,255,255,.1);border-radius:4px;background:rgba(255,255,255,.06);color:#9ca3af;cursor:pointer;font-family:inherit;transition:all .12s}
-.bs-country-btn:hover{background:rgba(255,255,255,.1)}
-.bs-country-btn.active{background:rgba(129,140,248,.15);border-color:rgba(129,140,248,.4);color:#a5b4fc}
-.bs-logo-btn{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;font-size:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:4px;color:#9ca3af;cursor:pointer;transition:all .15s;white-space:nowrap;height:28px}
-.bs-logo-btn:hover{background:rgba(255,255,255,.1)}
-.bs-gen-btn{height:28px;padding:0 16px;font-size:11px;font-weight:700;border:none;border-radius:4px;cursor:pointer;font-family:inherit;white-space:nowrap;background:#818cf8;color:#fff;transition:all .15s}
-.bs-gen-btn:hover{background:#6366f1}
-.bs-pdf-btn{height:28px;padding:0 14px;font-size:11px;font-weight:700;border:1px solid rgba(34,197,94,.3);border-radius:4px;cursor:pointer;font-family:inherit;white-space:nowrap;background:rgba(34,197,94,.15);color:#4ade80;transition:all .15s}
-.bs-pdf-btn:hover{background:rgba(34,197,94,.25)}
-.bs2-wrap{margin-top:10px;overflow:auto;background:#777;border-radius:8px;padding:20px;display:flex;justify-content:center}
+
+/* ── Bank Statement Generator 2-Column Responsive Grid ── */
+.bs-workspace {
+    display: grid;
+    grid-template-columns: 460px minmax(0, 1fr);
+    gap: 16px;
+    align-items: flex-start;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+@media (max-width: 1100px) {
+    .bs-workspace {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ── Left Column: Form Settings with Independent Smooth Scroll ── */
+.bs-sidebar-col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    max-height: calc(100vh - 120px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 6px;
+    box-sizing: border-box;
+}
+
+@media (max-width: 1100px) {
+    .bs-sidebar-col {
+        max-height: none;
+        overflow-y: visible;
+        padding-right: 0;
+    }
+}
+
+.bs-sidebar-col::-webkit-scrollbar {
+    width: 6px;
+}
+.bs-sidebar-col::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 3px;
+}
+.bs-sidebar-col::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: 3px;
+}
+.bs-sidebar-col::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.28);
+}
+
+.bs-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    box-sizing: border-box;
+}
+
+.bs-form-row {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    box-sizing: border-box;
+}
+
+.bs-fg {
+    flex: 1;
+    min-width: 120px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    box-sizing: border-box;
+}
+
+.bs-fg-sm {
+    flex: 0 0 auto;
+    min-width: 80px;
+}
+
+.bs-label {
+    font-size: 10px;
+    color: var(--text-dim, #9ca3af);
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    font-weight: 600;
+}
+
+.bs-input {
+    height: 30px;
+    padding: 3px 8px;
+    font-size: 12px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 4px;
+    color: #e5e7eb;
+    outline: none;
+    font-family: inherit;
+    box-sizing: border-box;
+    width: 100%;
+    transition: border-color .15s, background .15s;
+}
+
+.bs-input:focus {
+    border-color: rgba(129, 140, 248, 0.6);
+    background: rgba(255, 255, 255, 0.09);
+}
+
+.bs-select {
+    height: 30px;
+    padding: 3px 8px;
+    font-size: 11px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 4px;
+    color: #e5e7eb;
+    outline: none;
+    font-family: inherit;
+    box-sizing: border-box;
+    width: 100%;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+}
+
+.bs-select:focus {
+    border-color: rgba(129, 140, 248, 0.6);
+    background: rgba(255, 255, 255, 0.09);
+}
+
+.bs-country-btn {
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.05);
+    color: #9ca3af;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all .12s;
+    white-space: nowrap;
+}
+
+.bs-country-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #f3f4f6;
+}
+
+.bs-country-btn.active {
+    background: rgba(129, 140, 248, 0.2);
+    border-color: rgba(129, 140, 248, 0.5);
+    color: #c7d2fe;
+}
+
+.bs-logo-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 4px;
+    color: #cbd5e1;
+    cursor: pointer;
+    transition: all .15s;
+    white-space: nowrap;
+    height: 30px;
+    box-sizing: border-box;
+}
+
+.bs-logo-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+}
+
+.bs-gen-btn {
+    height: 32px;
+    padding: 0 16px;
+    font-size: 12px;
+    font-weight: 700;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+    background: linear-gradient(135deg, #6366f1, #4f46e5);
+    color: #fff;
+    transition: all .15s;
+    box-shadow: 0 2px 6px rgba(99, 102, 241, 0.35);
+}
+
+.bs-gen-btn:hover {
+    background: linear-gradient(135deg, #4f46e5, #4338ca);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(99, 102, 241, 0.5);
+}
+
+.bs-pdf-btn {
+    height: 32px;
+    padding: 0 14px;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1px solid rgba(34, 197, 94, 0.4);
+    border-radius: 5px;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+    background: rgba(34, 197, 94, 0.15);
+    color: #4ade80;
+    transition: all .15s;
+}
+
+.bs-pdf-btn:hover {
+    background: rgba(34, 197, 94, 0.25);
+    border-color: rgba(34, 197, 94, 0.6);
+    color: #86efac;
+}
+
+/* ── Right Column: Pinned / Wide Document Preview ── */
+.bs-preview-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    position: sticky;
+    top: 6px;
+    align-self: flex-start;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+@media (max-width: 1100px) {
+    .bs-preview-col {
+        position: static;
+        max-height: none;
+    }
+}
+
+.bs-preview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 6px;
+    font-size: 11px;
+    box-sizing: border-box;
+}
+
+.bs-preview-header-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    color: #e5e7eb;
+}
+
+.bs-preview-pill {
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    background: rgba(129, 140, 248, 0.15);
+    color: #a5b4fc;
+    border: 1px solid rgba(129, 140, 248, 0.3);
+}
+
+.bs-preview-pill.bs-pill-cur {
+    background: rgba(16, 185, 129, 0.15);
+    color: #6ee7b7;
+    border-color: rgba(16, 185, 129, 0.3);
+}
+
+.bs-preview-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.bs-header-act-btn {
+    height: 24px;
+    padding: 0 10px;
+    font-size: 10px;
+    font-weight: 700;
+    border-radius: 4px;
+    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
+    color: #e5e7eb;
+    transition: all .15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.bs-header-act-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.25);
+}
+
+/* ── Document Canvas Container: Wide, Contained, Centered, Never Clipped ── */
+.bs2-wrap {
+    margin-top: 0;
+    overflow: auto;
+    background: #181d28;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    padding: 24px 20px;
+    display: flex;
+    justify-content: safe center;
+    align-items: flex-start;
+    box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.35);
+    max-height: calc(100vh - 150px);
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 520px;
+}
+
+@media (max-width: 1100px) {
+    .bs2-wrap {
+        max-height: none;
+    }
+}
+
+.bs2-wrap::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+.bs2-wrap::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 4px;
+}
+.bs2-wrap::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: 4px;
+}
+.bs2-wrap::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+/* Page: Standard A4 width, never squeezed, auto margins */
+#bs-page {
+    flex-shrink: 0 !important;
+    margin: 0 auto !important;
+    box-sizing: border-box !important;
+    max-width: none !important;
+}
+
+.bs2-wrap-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 480px;
+}
+
+.bs-empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    max-width: 420px;
+    margin: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+.bs-empty-icon {
+    font-size: 42px;
+    margin-bottom: 4px;
+}
+.bs-empty-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #e5e7eb;
+}
+.bs-empty-desc {
+    font-size: 12px;
+    color: #9ca3af;
+    line-height: 1.5;
+}
+.bs-empty-hint {
+    font-size: 10px;
+    color: #6b7280;
+    margin-top: 6px;
+    text-transform: uppercase;
+    letter-spacing: .6px;
+}
+
 .bs2-page{width:794px;min-height:1123px;background:#fff;padding:40px 50px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;color:#222;font-size:11px;line-height:1.5;box-shadow:0 4px 24px rgba(0,0,0,.35);box-sizing:border-box}
 .bs2-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:30px}
 .bs2-top-l{display:flex;flex-direction:column;gap:4px}
@@ -29395,12 +29772,12 @@ tr.row-selected td {
 .bs2-footer-r{text-align:right;font-size:9px}
 
 /* ═══════ BANK STATEMENT v4 MULTI-CURRENCY & NEOMODERN ═══════ */
-.bs-section-title{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#818cf8;margin:6px 0 2px;display:flex;align-items:center;gap:6px}
+.bs-section-title{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#818cf8;margin:8px 0 2px;display:flex;align-items:center;gap:6px}
 .bs-btn-group{display:inline-flex;border-radius:4px;overflow:hidden;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03)}
 .bs-btn-group .bs-toggle-btn{padding:4px 9px;font-size:10px;border:none;background:transparent;color:#9ca3af;cursor:pointer;transition:all .12s}
 .bs-btn-group .bs-toggle-btn:hover{background:rgba(255,255,255,.07);color:#fff}
 .bs-btn-group .bs-toggle-btn.active{background:rgba(129,140,248,.2);color:#a5b4fc;font-weight:600}
-.bs-color-picker-wrap{display:inline-flex;align-items:center;gap:6px;height:28px}
+.bs-color-picker-wrap{display:inline-flex;align-items:center;gap:6px;height:30px}
 .bs-color-input{width:28px;height:28px;padding:0;border:1px solid rgba(255,255,255,.15);border-radius:4px;cursor:pointer;background:transparent}
 .bs-color-preset{width:18px;height:18px;border-radius:3px;border:1px solid rgba(255,255,255,.2);cursor:pointer;transition:transform .12s}
 .bs-color-preset:hover{transform:scale(1.15)}
@@ -29410,6 +29787,7 @@ tr.row-selected td {
 .bs-cat-badge{display:inline-block;padding:1px 6px;border-radius:10px;font-size:8px;font-weight:600;text-transform:uppercase;letter-spacing:.3px;background:#f3f4f6;color:#4b5563;margin-right:4px}
 .bs-neo-stat-card{flex:1;background:#fff;border-radius:8px;padding:12px 16px;box-shadow:0 1px 3px rgba(0,0,0,.06);border:1px solid #f0f0f0}
 .bs-neo-tx-row:hover{background:#f9fafb}
+
 
 /* ═══════ BASE SUBTRACT MODAL ═══════ */
 .pz-btn-subtract{background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;border:none;border-radius:6px;padding:7px 16px;font-size:12px;font-weight:700;font-family:var(--font-sans);cursor:pointer;letter-spacing:.5px;transition:all .15s;white-space:nowrap}
