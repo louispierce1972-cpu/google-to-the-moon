@@ -69,8 +69,9 @@ var _BS_TX = {
 // Helper: current region object
 function _bsRegion() {
     var core = typeof _BS_CORE !== 'undefined' ? _BS_CORE : null;
-    if (core && core.REGIONS[_BS.country]) return core.REGIONS[_BS.country];
-    return (core && core.REGIONS.japan) || { id: 'japan', lang: 'ja', defaultCurrency: 'JPY', banks: _BS_BANKS.japan };
+    if (core && core.getRegion) return core.getRegion(_BS.country);
+    if (core && core.REGIONS && core.REGIONS[_BS.country]) return core.REGIONS[_BS.country];
+    return (core && core.REGIONS && core.REGIONS.japan) || { id: 'japan', lang: 'ja', defaultCurrency: 'JPY', banks: _BS_BANKS.japan };
 }
 
 // Helper: current bank object
@@ -403,11 +404,58 @@ function _renderBankStatementGenerator() {
     }
     if (!_BS.dateOpened) { var o = new Date(); o.setFullYear(o.getFullYear() - 1); _BS.dateOpened = _bsD(o, 'DD MMM YYYY'); }
 
-    // Country buttons list
-    var regions = (typeof _BS_CORE !== 'undefined' && _BS_CORE.REGIONS) || { japan: { name: 'Japan', flag: '🇯🇵' } };
+    // Quick-select country buttons & full world catalog
+    var core = typeof _BS_CORE !== 'undefined' ? _BS_CORE : null;
+    var allCountries = (core && core.ALL_COUNTRIES) || [];
+    var quickGeos = [
+        { id: 'ae', code: 'AE', flag: '🇦🇪', name: 'UAE' },
+        { id: 'nz', code: 'NZ', flag: '🇳🇿', name: 'New Zealand' },
+        { id: 'au', code: 'AU', flag: '🇦🇺', name: 'Australia' },
+        { id: 'za', code: 'ZA', flag: '🇿🇦', name: 'South Africa (Africa)' },
+        { id: 'kr', code: 'KR', flag: '🇰🇷', name: 'South Korea' },
+        { id: 'cn', code: 'CN', flag: '🇨🇳', name: 'China' },
+        { id: 'jp', code: 'JP', flag: '🇯🇵', name: 'Japan' },
+        { id: 'us', code: 'US', flag: '🇺🇸', name: 'USA' },
+        { id: 'gb', code: 'GB', flag: '🇬🇧', name: 'UK' },
+        { id: 'eu', code: 'EU', flag: '🇪🇺', name: 'Europe' },
+        { id: 'de', code: 'DE', flag: '🇩🇪', name: 'Germany' },
+        { id: 'fr', code: 'FR', flag: '🇫🇷', name: 'France' },
+        { id: 'ca', code: 'CA', flag: '🇨🇦', name: 'Canada' },
+        { id: 'sg', code: 'SG', flag: '🇸🇬', name: 'Singapore' },
+        { id: 'br', code: 'BR', flag: '🇧🇷', name: 'Brazil' },
+        { id: 'tr', code: 'TR', flag: '🇹🇷', name: 'Turkey' },
+        { id: 'sa', code: 'SA', flag: '🇸🇦', name: 'Saudi Arabia' },
+        { id: 'in', code: 'IN', flag: '🇮🇳', name: 'India' },
+        { id: 'ru', code: 'RU', flag: '🇷🇺', name: 'Russia' },
+        { id: 'international', code: 'INT', flag: '🌐', name: 'Global Neobank' }
+    ];
+
+    var curCountryNormalized = (_BS.country || 'japan').toLowerCase();
     var countryButtons = '';
-    for (var cid in regions) {
-        countryButtons += '<button class="bs-country-btn ' + (_BS.country === cid ? 'active' : '') + '" data-country="' + cid + '">' + regions[cid].flag + ' ' + regions[cid].name + '</button>';
+    quickGeos.forEach(function (g) {
+        var isAct = curCountryNormalized === g.id || curCountryNormalized === g.code.toLowerCase();
+        countryButtons += '<button class="bs-country-btn ' + (isAct ? 'active' : '') + '" data-country="' + g.id + '" title="' + g.name + '">' + g.flag + ' ' + g.code + '</button>';
+    });
+
+    // Full country dropdown options (all world ISO-2 countries)
+    var countrySelectOpts = '';
+    allCountries.forEach(function (c) {
+        var isSel = curCountryNormalized === c.code.toLowerCase() || curCountryNormalized === c.name.toLowerCase();
+        countrySelectOpts += '<option value="' + c.code.toLowerCase() + '"' + (isSel ? ' selected' : '') + '>' + c.flag + ' ' + c.code + ' — ' + c.name + ' (' + c.currency + ')</option>';
+    });
+
+    // Dynamic Term Display options matching current geo language
+    var reg = _bsRegion();
+    var langNames = (core && core.LANG_NAMES) || {};
+    var localLangName = langNames[reg.lang] || (reg.lang ? reg.lang.toUpperCase() : 'Local');
+    var termOpts = '';
+    if (reg.lang && reg.lang !== 'en') {
+        termOpts += '<option value="bilingual"' + (_BS.termMode === 'bilingual' ? ' selected' : '') + '>Bilingual (' + localLangName + ' / English)</option>' +
+                    '<option value="local"' + (_BS.termMode === 'local' ? ' selected' : '') + '>' + localLangName + ' only (1 language)</option>' +
+                    '<option value="english"' + (_BS.termMode === 'english' ? ' selected' : '') + '>English only (1 language)</option>';
+    } else {
+        termOpts += '<option value="english"' + (_BS.termMode === 'english' ? ' selected' : '') + '>English only (1 language)</option>' +
+                    '<option value="bilingual"' + (_BS.termMode === 'bilingual' ? ' selected' : '') + '>Bilingual (English / English)</option>';
     }
 
     // Bank options for current country
@@ -462,7 +510,11 @@ function _renderBankStatementGenerator() {
         '<div class="bs-section-title">🌍 1. REGIONAL PRESET & BRANDING</div>' +
         '<div class="bs-form-row" style="margin-bottom:6px">' +
         '<div style="display:flex;gap:4px;flex-wrap:wrap;flex:1">' + countryButtons + '</div>' +
-        '<button class="bs-autofill-btn" id="bs-autofill" title="Autofill from active card/profile in Cards database">⚡ Auto-fill Profile</button>' +
+        '</div>' +
+
+        '<div class="bs-form-row" style="margin-bottom:8px;align-items:flex-end">' +
+        '<div class="bs-fg" style="flex:1;min-width:200px"><label class="bs-label">All World Countries (ISO-2 Code)</label><select class="bs-select" id="bs-country-select">' + countrySelectOpts + '</select></div>' +
+        '<button class="bs-autofill-btn" id="bs-autofill" style="height:28px" title="Autofill from active card/profile in Cards database">⚡ Auto-fill Profile</button>' +
         '</div>' +
 
         '<div class="bs-form-row">' +
@@ -471,11 +523,7 @@ function _renderBankStatementGenerator() {
         '</div>' +
 
         '<div class="bs-form-row">' +
-        '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:140px"><label class="bs-label">Term Display</label><select class="bs-select" id="bs-termmode">' +
-        '<option value="bilingual"' + (_BS.termMode === 'bilingual' ? ' selected' : '') + '>Bilingual (Local / EN)</option>' +
-        '<option value="local"' + (_BS.termMode === 'local' ? ' selected' : '') + '>Local language only</option>' +
-        '<option value="english"' + (_BS.termMode === 'english' ? ' selected' : '') + '>English only</option>' +
-        '</select></div>' +
+        '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:140px"><label class="bs-label">Term Display (Language)</label><select class="bs-select" id="bs-termmode">' + termOpts + '</select></div>' +
         '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:130px"><label class="bs-label">Date Format</label><select class="bs-select" id="bs-dateformat">' + dfOpts + '</select></div>' +
         '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:110px"><label class="bs-label">Layout Style</label><select class="bs-select" id="bs-layout">' +
         '<option value="classic"' + (_BS.layoutStyle === 'classic' ? ' selected' : '') + '>Classic Bank</option>' +
@@ -624,24 +672,39 @@ function _bsBind() {
         });
     });
 
+    // Country Preset switcher helper
+    function _bsSwitchCountry(cid) {
+        if (!cid) return;
+        _BS.country = cid.toLowerCase();
+        var reg = _bsRegion();
+        _BS.accountCurrency = reg.defaultCurrency || 'USD';
+        _BS.dateFormat = reg.defaultDateFormat || 'DD MMM YYYY';
+        var firstBankKey = Object.keys(reg.banks || {})[0];
+        _BS.bank = firstBankKey;
+        var bk = reg.banks ? reg.banks[firstBankKey] : null;
+        _BS.brandColor = bk ? bk.color : '#1e3c72';
+        // Auto-adapt termMode to bilingual if non-English
+        if (reg.lang !== 'en' && _BS.termMode !== 'local' && _BS.termMode !== 'english') {
+            _BS.termMode = 'bilingual';
+        }
+        _BS.generated = false;
+        _renderBankStatementGenerator();
+    }
+
     // Country Preset buttons
     area.querySelectorAll('[data-country]').forEach(function (b) {
         b.addEventListener('click', function () {
-            var cid = b.dataset.country;
-            if (_BS.country !== cid) {
-                _BS.country = cid;
-                var reg = _bsRegion();
-                _BS.accountCurrency = reg.defaultCurrency || 'USD';
-                _BS.dateFormat = reg.defaultDateFormat || 'DD MMM YYYY';
-                var firstBankKey = Object.keys(reg.banks || {})[0];
-                _BS.bank = firstBankKey;
-                var bk = reg.banks[firstBankKey];
-                _BS.brandColor = bk ? bk.color : '#cc0000';
-                _BS.generated = false;
-                _renderBankStatementGenerator();
-            }
+            _bsSwitchCountry(b.dataset.country);
         });
     });
+
+    // All Countries Dropdown Select
+    var csEl = document.getElementById('bs-country-select');
+    if (csEl) {
+        csEl.addEventListener('change', function () {
+            _bsSwitchCountry(this.value);
+        });
+    }
 
     // Bank selector
     var bs = document.getElementById('bs-bank');

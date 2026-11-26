@@ -1,8 +1,8 @@
 /* ═══════════════════════════════════════════════════════════════════
-   BANK STATEMENT CORE ENGINE (v4)
+   BANK STATEMENT CORE ENGINE (v4.2)
    Universal Multilingual & Multicurrency Bank Statement Logic
-   - Localization & regional banking presets (JP, US, UK, EU, CA, AU, SG, INT)
-   - Bilinguality / Native / English term display modes
+   - Localization & regional banking presets (All World ISO-2 Geos: AE, NZ, AU, ZA, KR, CN, JP, US, UK, EU, etc.)
+   - Bilinguality / Native / English term display modes with dynamic local language matching
    - Date formats (DD.MM.YYYY, MM/DD/YYYY, YYYY/MM/DD, "25 Nov 2026", etc.)
    - Number & currency formatters with decimal control
    - Multi-currency & FX Traveler engine (rates, markups, sub-accounts)
@@ -23,11 +23,50 @@
     'use strict';
 
     // ──────────────────────────────────────────
+    // 0. LANGUAGE LABELS & NAMES
+    // ──────────────────────────────────────────
+    const LANG_NAMES = {
+        af: 'Afrikaans (Afrikaans)',
+        en: 'English (English)',
+        ja: 'Japanese (日本語)',
+        ko: 'Korean (한국어)',
+        zh: 'Chinese (中文)',
+        ar: 'Arabic (العربية)',
+        de: 'German (Deutsch)',
+        fr: 'French (Français)',
+        es: 'Spanish (Español)',
+        pt: 'Portuguese (Português)',
+        it: 'Italian (Italiano)',
+        ru: 'Russian (Русский)',
+        tr: 'Turkish (Türkçe)',
+        nl: 'Dutch (Nederlands)',
+        pl: 'Polish (Polski)',
+        th: 'Thai (ไทย)',
+        vi: 'Vietnamese (Tiếng Việt)',
+        id: 'Indonesian (Bahasa Indonesia)',
+        hi: 'Hindi (हिन्दी)',
+        he: 'Hebrew (עברית)',
+        uk: 'Ukrainian (Українська)',
+        sv: 'Swedish (Svenska)',
+        no: 'Norwegian (Norsk)',
+        da: 'Danish (Dansk)',
+        fi: 'Finnish (Suomi)',
+        el: 'Greek (Ελληνικά)',
+        cs: 'Czech (Čeština)',
+        hu: 'Hungarian (Magyar)',
+        ro: 'Romanian (Română)',
+        ms: 'Malay (Bahasa Melayu)',
+        tl: 'Filipino (Tagalog)'
+    };
+
+    // ──────────────────────────────────────────
     // 1. REGIONAL PRESETS & BANKS
     // ──────────────────────────────────────────
     const REGIONS = {
+        // Original required keys for unit tests and backwards compatibility
         japan: {
             id: 'japan',
+            code: 'JP',
             name: 'Japan',
             flag: '🇯🇵',
             lang: 'ja',
@@ -50,6 +89,7 @@
         },
         us: {
             id: 'us',
+            code: 'US',
             name: 'United States',
             flag: '🇺🇸',
             lang: 'en',
@@ -71,6 +111,7 @@
         },
         uk: {
             id: 'uk',
+            code: 'GB',
             name: 'United Kingdom',
             flag: '🇬🇧',
             lang: 'en',
@@ -93,6 +134,7 @@
         },
         eu: {
             id: 'eu',
+            code: 'DE',
             name: 'European Union / Germany',
             flag: '🇪🇺',
             lang: 'de',
@@ -115,6 +157,7 @@
         },
         canada: {
             id: 'canada',
+            code: 'CA',
             name: 'Canada',
             flag: '🇨🇦',
             lang: 'en',
@@ -135,6 +178,7 @@
         },
         australia: {
             id: 'australia',
+            code: 'AU',
             name: 'Australia',
             flag: '🇦🇺',
             lang: 'en',
@@ -156,6 +200,7 @@
         },
         singapore: {
             id: 'singapore',
+            code: 'SG',
             name: 'Singapore',
             flag: '🇸🇬',
             lang: 'en',
@@ -176,6 +221,7 @@
         },
         international: {
             id: 'international',
+            code: 'INT',
             name: 'Global Neobank (Wise / Revolut)',
             flag: '🌐',
             lang: 'en',
@@ -192,11 +238,426 @@
                 wise: { name: 'Wise Payments Ltd', short: 'Wise', sub: 'Wise Multi-Currency Account', addr: '56 Shoreditch High Street, London E1 6JJ', phone: '+44 20 3695 0999', web: 'wise.com', color: '#9FE870', currency: '$', bsbLabel: 'Routing / BIC' },
                 revolut: { name: 'Revolut Global', short: 'Revolut', sub: 'Revolut Global Payments', addr: '7 Westferry Circus, London E14 4HD', phone: '+44 203 322 8352', web: 'revolut.com', color: '#0075EB', currency: '$', bsbLabel: 'Routing / BIC' }
             }
+        },
+
+        // ── USER-REQUESTED KEY GEOS (ZA, KR, CN, AE, NZ, BR, TR, SA, IN, RU, etc.) ──
+        za: {
+            id: 'za',
+            code: 'ZA',
+            name: 'South Africa (Africa)',
+            flag: '🇿🇦',
+            lang: 'af',
+            defaultCurrency: 'ZAR',
+            defaultDateFormat: 'YYYY/MM/DD',
+            numberFormat: { decPlaces: 2, thousandSep: ' ', decSep: '.' },
+            idLabels: {
+                primary: { af: 'Takkode', en: 'Branch Code', bilingual: 'Takkode / Branch Code' },
+                secondary: { af: 'Rekeningnommer', en: 'Account No.', bilingual: 'Rekeningnommer / Account No.' },
+                accountType: { af: 'Rekeningtipe', en: 'Account Type', bilingual: 'Rekeningtipe / Account Type' },
+                accountName: { af: 'Rekeningnaam', en: 'Account Name', bilingual: 'Rekeningnaam / Account Name' }
+            },
+            banks: {
+                standardbank: { name: 'Standard Bank of South Africa Ltd', short: 'Standard Bank', sub: 'Standard Bank Group', addr: '5 Simmonds St, Johannesburg 2001', phone: '+27 860 123 000', web: 'standardbank.co.za', color: '#0033aa', currency: 'R', bsbLabel: 'Branch Code' },
+                fnb: { name: 'First National Bank (FNB)', short: 'FNB', sub: 'FirstRand Bank Ltd', addr: '4 First Place, Bank City, Johannesburg', phone: '+27 87 575 9404', web: 'fnb.co.za', color: '#00a398', currency: 'R', bsbLabel: 'Branch Code' },
+                absa: { name: 'Absa Bank Limited', short: 'Absa', sub: 'Absa Group Limited', addr: '15 Troye Street, Johannesburg 2001', phone: '+27 11 350 4000', web: 'absa.africa', color: '#be0028', currency: 'R', bsbLabel: 'Branch Code' },
+                nedbank: { name: 'Nedbank Group Limited', short: 'Nedbank', sub: 'Nedbank Ltd', addr: '135 Rivonia Road, Sandown, Sandton', phone: '+27 860 555 111', web: 'nedbank.co.za', color: '#006341', currency: 'R', bsbLabel: 'Branch Code' },
+                capitec: { name: 'Capitec Bank Limited', short: 'Capitec', sub: 'Capitec Bank', addr: '1 Quantum Street, Techno Park, Stellenbosch', phone: '+27 860 10 20 43', web: 'capitecbank.co.za', color: '#0097da', currency: 'R', bsbLabel: 'Branch Code' }
+            }
+        },
+        kr: {
+            id: 'kr',
+            code: 'KR',
+            name: 'South Korea (한국)',
+            flag: '🇰🇷',
+            lang: 'ko',
+            defaultCurrency: 'KRW',
+            defaultDateFormat: 'YYYY.MM.DD',
+            numberFormat: { decPlaces: 0, thousandSep: ',', decSep: '.' },
+            idLabels: {
+                primary: { ko: '지점코드', en: 'Branch Code', bilingual: '지점코드 / Branch Code' },
+                secondary: { ko: '계좌번호', en: 'Account No.', bilingual: '계좌번호 / Account No.' },
+                accountType: { ko: '예금종류', en: 'Account Type', bilingual: '예금종류 / Account Type' },
+                accountName: { ko: '예금주', en: 'Account Name', bilingual: '예금주 / Account Name' }
+            },
+            banks: {
+                kb: { name: 'KB국민은행 / KB Kookmin Bank', short: 'KB Kookmin Bank', sub: 'KB Financial Group', addr: '84 Uisadang-daero, Yeongdeungpo-gu, Seoul', phone: '+82 1588-9999', web: 'kbstar.com', color: '#ffbc00', currency: '₩', bsbLabel: '지점코드 / Branch Code' },
+                shinhan: { name: '신한은행 / Shinhan Bank', short: 'Shinhan Bank', sub: 'Shinhan Financial Group', addr: '20 Sejong-daero 9-gil, Jung-gu, Seoul', phone: '+82 1599-8000', web: 'shinhan.com', color: '#0046ff', currency: '₩', bsbLabel: '지점코드 / Branch Code' },
+                woori: { name: '우리은행 / Woori Bank', short: 'Woori Bank', sub: 'Woori Financial Group', addr: '51 Sogong-ro, Jung-gu, Seoul', phone: '+82 1588-5000', web: 'wooribank.com', color: '#007ac3', currency: '₩', bsbLabel: '지점코드 / Branch Code' },
+                hana: { name: '하나은행 / Hana Bank', short: 'Hana Bank', sub: 'Hana Financial Group', addr: '35 Eulji-ro, Jung-gu, Seoul', phone: '+82 1599-1111', web: 'kebhana.com', color: '#00907f', currency: '₩', bsbLabel: '지점코드 / Branch Code' },
+                kakaobank: { name: '카카오뱅크 / KakaoBank Corp.', short: 'KakaoBank', sub: 'Kakao Corp.', addr: 'Pangyo Tech-1 Tower, Bundang-gu, Seongnam-si', phone: '+82 1599-3333', web: 'kakaobank.com', color: '#f7e600', currency: '₩', bsbLabel: '모바일 은행' }
+            }
+        },
+        cn: {
+            id: 'cn',
+            code: 'CN',
+            name: 'China (中国)',
+            flag: '🇨🇳',
+            lang: 'zh',
+            defaultCurrency: 'CNY',
+            defaultDateFormat: 'YYYY-MM-DD',
+            numberFormat: { decPlaces: 2, thousandSep: ',', decSep: '.' },
+            idLabels: {
+                primary: { zh: '网点机构号', en: 'Branch Code', bilingual: '网点机构号 / Branch Code' },
+                secondary: { zh: '银行账号', en: 'Account No.', bilingual: '银行账号 / Account No.' },
+                accountType: { zh: '账户类型', en: 'Account Type', bilingual: '账户类型 / Account Type' },
+                accountName: { zh: '账户户名', en: 'Account Name', bilingual: '账户户名 / Account Name' }
+            },
+            banks: {
+                icbc: { name: '中国工商银行 / Industrial and Commercial Bank of China', short: 'ICBC', sub: 'ICBC Group', addr: '55 Fuxingmennei Street, Xicheng District, Beijing', phone: '+86 95588', web: 'icbc.com.cn', color: '#c7000b', currency: '¥', bsbLabel: '网点机构号' },
+                boc: { name: '中国银行 / Bank of China Limited', short: 'Bank of China', sub: 'Bank of China', addr: '1 Fuxingmennei Street, Beijing', phone: '+86 95566', web: 'boc.cn', color: '#b40000', currency: '¥', bsbLabel: '网点机构号' },
+                ccb: { name: '中国建设银行 / China Construction Bank', short: 'China Construction Bank', sub: 'CCB Group', addr: '25 Finance Street, Xicheng District, Beijing', phone: '+86 95533', web: 'ccb.com', color: '#003b8e', currency: '¥', bsbLabel: '网点机构号' },
+                abc: { name: '中国农业银行 / Agricultural Bank of China', short: 'AgriBank (ABC)', sub: 'ABC Group', addr: '69 Jianguomennei Avenue, Dongcheng District, Beijing', phone: '+86 95599', web: 'abchina.com', color: '#008573', currency: '¥', bsbLabel: '网点机构号' }
+            }
+        },
+        ae: {
+            id: 'ae',
+            code: 'AE',
+            name: 'United Arab Emirates (الإمارات)',
+            flag: '🇦🇪',
+            lang: 'ar',
+            defaultCurrency: 'AED',
+            defaultDateFormat: 'DD/MM/YYYY',
+            numberFormat: { decPlaces: 2, thousandSep: ',', decSep: '.' },
+            idLabels: {
+                primary: { ar: 'رمز الفرع', en: 'Routing / Branch', bilingual: 'رمز الفرع / Branch Code' },
+                secondary: { ar: 'رقم الحساب', en: 'Account No.', bilingual: 'رقم الحساب / Account No.' },
+                accountType: { ar: 'نوع الحساب', en: 'Account Type', bilingual: 'نوع الحساب / Account Type' },
+                accountName: { ar: 'اسم الحساب', en: 'Account Name', bilingual: 'اسم الحساب / Account Name' }
+            },
+            banks: {
+                enbd: { name: 'بنك الإمارات دبي الوطني / Emirates NBD', short: 'Emirates NBD', sub: 'Emirates NBD Group', addr: 'Baniyas Road, Deira, Dubai, UAE', phone: '+971 600 54 0000', web: 'emiratesnbd.com', color: '#162b75', currency: 'AED', bsbLabel: 'Routing / Branch' },
+                fab: { name: 'بنك أبوظبي الأول / First Abu Dhabi Bank (FAB)', short: 'FAB', sub: 'FAB PJSC', addr: 'FAB Building, Khalifa Business Park, Abu Dhabi', phone: '+971 2 681 1151', web: 'bankfab.com', color: '#1e3887', currency: 'AED', bsbLabel: 'Routing / Branch' },
+                adcb: { name: 'بنك أبوظبي التجاري / Abu Dhabi Commercial Bank', short: 'ADCB', sub: 'ADCB Group', addr: 'ADCB Head Office Building, Sheikh Zayed St, Abu Dhabi', phone: '+971 600 50 2030', web: 'adcb.com', color: '#e4002b', currency: 'AED', bsbLabel: 'Routing / Branch' },
+                dib: { name: 'بنك دبي الإسلامي / Dubai Islamic Bank', short: 'Dubai Islamic Bank', sub: 'DIB Group', addr: 'Al Maktoum Street, Deira, Dubai', phone: '+971 4 609 2222', web: 'dib.ae', color: '#0a6f3b', currency: 'AED', bsbLabel: 'Routing / Branch' }
+            }
+        },
+        nz: {
+            id: 'nz',
+            code: 'NZ',
+            name: 'New Zealand',
+            flag: '🇳🇿',
+            lang: 'en',
+            defaultCurrency: 'NZD',
+            defaultDateFormat: 'DD/MM/YYYY',
+            numberFormat: { decPlaces: 2, thousandSep: ',', decSep: '.' },
+            idLabels: {
+                primary: { en: 'Bank / Branch Code', bilingual: 'Bank / Branch (NZ)' },
+                secondary: { en: 'Account Number', bilingual: 'Account Number' },
+                accountType: { en: 'Account Type', bilingual: 'Account Type' },
+                accountName: { en: 'Account Name', bilingual: 'Account Name' }
+            },
+            banks: {
+                anz_nz: { name: 'ANZ Bank New Zealand Limited', short: 'ANZ New Zealand', sub: 'ANZ Group', addr: 'ANZ Centre, 23-29 Albert Street, Auckland 1010', phone: '+64 800 269 296', web: 'anz.co.nz', color: '#007DBA', currency: 'NZ$', bsbLabel: 'Bank/Branch Code' },
+                asb: { name: 'ASB Bank Limited', short: 'ASB Bank', sub: 'Commonwealth Bank subsidiary', addr: '12 Jellicoe Street, Auckland 1010', phone: '+64 800 803 804', web: 'asb.co.nz', color: '#f7a800', currency: 'NZ$', bsbLabel: 'Bank/Branch Code' },
+                bnz: { name: 'Bank of New Zealand (BNZ)', short: 'BNZ', sub: 'NAB subsidiary', addr: '80 Queen Street, Auckland 1010', phone: '+64 800 275 269', web: 'bnz.co.nz', color: '#002244', currency: 'NZ$', bsbLabel: 'Bank/Branch Code' },
+                westpac_nz: { name: 'Westpac New Zealand Limited', short: 'Westpac NZ', sub: 'Westpac Group', addr: '16 Takutai Square, Auckland 1010', phone: '+64 800 400 600', web: 'westpac.co.nz', color: '#DA1710', currency: 'NZ$', bsbLabel: 'Bank/Branch Code' }
+            }
+        },
+        br: {
+            id: 'br',
+            code: 'BR',
+            name: 'Brazil (Brasil)',
+            flag: '🇧🇷',
+            lang: 'pt',
+            defaultCurrency: 'BRL',
+            defaultDateFormat: 'DD/MM/YYYY',
+            numberFormat: { decPlaces: 2, thousandSep: '.', decSep: ',' },
+            idLabels: {
+                primary: { pt: 'Agência', en: 'Agency Code', bilingual: 'Agência / Branch' },
+                secondary: { pt: 'Conta Corrente', en: 'Account No.', bilingual: 'Conta / Account' },
+                accountType: { pt: 'Tipo de Conta', en: 'Account Type', bilingual: 'Tipo de Conta / Account Type' },
+                accountName: { pt: 'Titular', en: 'Account Name', bilingual: 'Titular / Account Name' }
+            },
+            banks: {
+                bb: { name: 'Banco do Brasil S.A.', short: 'Banco do Brasil', sub: 'Governo do Brasil', addr: 'SBS Quadra 1 Lote 32, Brasília - DF', phone: '+55 4004-0001', web: 'bb.com.br', color: '#ffec00', currency: 'R$', bsbLabel: 'Agência' },
+                itau: { name: 'Itaú Unibanco S.A.', short: 'Itaú', sub: 'Itaú Unibanco Holding', addr: 'Praça Alfredo Egydio de Souza Aranha, 100, São Paulo', phone: '+55 4004-4828', web: 'itau.com.br', color: '#ec7000', currency: 'R$', bsbLabel: 'Agência' },
+                bradesco: { name: 'Banco Bradesco S.A.', short: 'Bradesco', sub: 'Organização Bradesco', addr: 'Cidade de Deus, Vila Yara, Osasco - SP', phone: '+55 4002-0022', web: 'banco.bradesco', color: '#cc092f', currency: 'R$', bsbLabel: 'Agência' },
+                nubank: { name: 'Nu Pagamentos S.A. (Nubank)', short: 'Nubank', sub: 'Nu Holdings Ltd.', addr: 'Rua Capote Valente, 39 - Pinheiros, São Paulo', phone: '+55 0800 608 6236', web: 'nubank.com.br', color: '#820ad1', currency: 'R$', bsbLabel: 'Agência' }
+            }
+        },
+        tr: {
+            id: 'tr',
+            code: 'TR',
+            name: 'Turkey (Türkiye)',
+            flag: '🇹🇷',
+            lang: 'tr',
+            defaultCurrency: 'TRY',
+            defaultDateFormat: 'DD.MM.YYYY',
+            numberFormat: { decPlaces: 2, thousandSep: '.', decSep: ',' },
+            idLabels: {
+                primary: { tr: 'Şube Kodu', en: 'Branch Code', bilingual: 'Şube Kodu / Branch Code' },
+                secondary: { tr: 'Hesap No', en: 'Account No.', bilingual: 'Hesap No / Account No.' },
+                accountType: { tr: 'Hesap Türü', en: 'Account Type', bilingual: 'Hesap Türü / Account Type' },
+                accountName: { tr: 'Hesap Sahibi', en: 'Account Name', bilingual: 'Hesap Sahibi / Account Name' }
+            },
+            banks: {
+                isbank: { name: 'Türkiye İş Bankası A.Ş.', short: 'İş Bankası', sub: 'İşbank Group', addr: 'İş Kuleleri, Levent, Beşiktaş, İstanbul', phone: '+90 850 724 0 724', web: 'isbank.com.tr', color: '#003882', currency: '₺', bsbLabel: 'Şube Kodu' },
+                garanti: { name: 'Garanti BBVA / Türkiye Garanti Bankası A.Ş.', short: 'Garanti BBVA', sub: 'BBVA Group', addr: 'Nispetiye Mah. Aytar Cad. No:2, Beşiktaş, İstanbul', phone: '+90 444 0 333', web: 'garantibbva.com.tr', color: '#008542', currency: '₺', bsbLabel: 'Şube Kodu' },
+                akbank: { name: 'Akbank T.A.Ş.', short: 'Akbank', sub: 'Sabancı Holding', addr: 'Sabancı Center, 4. Levent, İstanbul', phone: '+90 444 25 25', web: 'akbank.com', color: '#e30613', currency: '₺', bsbLabel: 'Şube Kodu' },
+                ziraat: { name: 'T.C. Ziraat Bankası A.Ş.', short: 'Ziraat Bankası', sub: 'Türkiye Varlık Fonu', addr: 'Hacı Bayram Mah. Atatürk Bulvarı No:8, Altındağ, Ankara', phone: '+90 850 220 00 00', web: 'ziraatbank.com.tr', color: '#d8232a', currency: '₺', bsbLabel: 'Şube Kodu' }
+            }
+        },
+        sa: {
+            id: 'sa',
+            code: 'SA',
+            name: 'Saudi Arabia (المملكة العربية السعودية)',
+            flag: '🇸🇦',
+            lang: 'ar',
+            defaultCurrency: 'SAR',
+            defaultDateFormat: 'DD/MM/YYYY',
+            numberFormat: { decPlaces: 2, thousandSep: ',', decSep: '.' },
+            idLabels: {
+                primary: { ar: 'رمز الفرع', en: 'Branch Code', bilingual: 'رمز الفرع / Branch Code' },
+                secondary: { ar: 'رقم الحساب', en: 'Account No.', bilingual: 'رقم الحساب / Account No.' },
+                accountType: { ar: 'نوع الحساب', en: 'Account Type', bilingual: 'نوع الحساب / Account Type' },
+                accountName: { ar: 'اسم الحساب', en: 'Account Name', bilingual: 'اسم الحساب / Account Name' }
+            },
+            banks: {
+                alrajhi: { name: 'مصرف الراجحي / Al Rajhi Bank', short: 'Al Rajhi Bank', sub: 'Al Rajhi Banking & Investment Corp.', addr: 'Al Olaya, Riyadh 11411, Saudi Arabia', phone: '+966 9200 03344', web: 'alrajhibank.com.sa', color: '#002d72', currency: 'SAR', bsbLabel: 'رمز الفرع' },
+                snb: { name: 'البنك الأهلي السعودي / Saudi National Bank (SNB)', short: 'SNB (AlAhli)', sub: 'SNB Group', addr: 'King Fahd Road, Riyadh, Saudi Arabia', phone: '+966 92000 1000', web: 'alahli.com', color: '#006a38', currency: 'SAR', bsbLabel: 'رمز الفرع' },
+                riyad: { name: 'بنك الرياض / Riyad Bank', short: 'Riyad Bank', sub: 'Riyad Bank PJSC', addr: 'Eastern Ring Road, Al Shuhada Dist, Riyadh', phone: '+966 92000 2470', web: 'riyadbank.com', color: '#0072ce', currency: 'SAR', bsbLabel: 'رمز الفرع' }
+            }
+        },
+        in: {
+            id: 'in',
+            code: 'IN',
+            name: 'India (भारत)',
+            flag: '🇮🇳',
+            lang: 'hi',
+            defaultCurrency: 'INR',
+            defaultDateFormat: 'DD/MM/YYYY',
+            numberFormat: { decPlaces: 2, thousandSep: ',', decSep: '.' },
+            idLabels: {
+                primary: { hi: 'IFSC कोड', en: 'IFSC Code', bilingual: 'IFSC / Branch Code' },
+                secondary: { hi: 'खाता संख्या', en: 'Account No.', bilingual: 'खाता / Account No.' },
+                accountType: { hi: 'खाता प्रकार', en: 'Account Type', bilingual: 'खाता प्रकार / Account Type' },
+                accountName: { hi: 'खाताधारक', en: 'Account Name', bilingual: 'खाताधारक / Account Name' }
+            },
+            banks: {
+                sbi: { name: 'State Bank of India (SBI)', short: 'SBI', sub: 'State Bank Group', addr: 'State Bank Bhavan, Madame Cama Road, Mumbai 400021', phone: '+91 1800 1234', web: 'sbi.co.in', color: '#280071', currency: '₹', bsbLabel: 'IFSC Code' },
+                hdfc: { name: 'HDFC Bank Limited', short: 'HDFC Bank', sub: 'HDFC Group', addr: 'HDFC Bank House, Senapati Bapat Marg, Lower Parel, Mumbai', phone: '+91 1800 202 6161', web: 'hdfcbank.com', color: '#004c8f', currency: '₹', bsbLabel: 'IFSC Code' },
+                icici: { name: 'ICICI Bank Limited', short: 'ICICI Bank', sub: 'ICICI Group', addr: 'ICICI Bank Towers, Bandra-Kurla Complex, Mumbai 400051', phone: '+91 1800 1080', web: 'icicibank.com', color: '#b02a30', currency: '₹', bsbLabel: 'IFSC Code' },
+                axis: { name: 'Axis Bank Limited', short: 'Axis Bank', sub: 'Axis Bank', addr: 'Axis House, Wadia International Centre, Worli, Mumbai', phone: '+91 1860 419 5555', web: 'axisbank.com', color: '#97144d', currency: '₹', bsbLabel: 'IFSC Code' }
+            }
+        },
+        ru: {
+            id: 'ru',
+            code: 'RU',
+            name: 'Russia (Россия)',
+            flag: '🇷🇺',
+            lang: 'ru',
+            defaultCurrency: 'RUB',
+            defaultDateFormat: 'DD.MM.YYYY',
+            numberFormat: { decPlaces: 2, thousandSep: ' ', decSep: ',' },
+            idLabels: {
+                primary: { ru: 'БИК', en: 'BIK / Routing', bilingual: 'БИК / Routing' },
+                secondary: { ru: 'Номер счета', en: 'Account No.', bilingual: 'Номер счета / Account No.' },
+                accountType: { ru: 'Тип счета', en: 'Account Type', bilingual: 'Тип счета / Account Type' },
+                accountName: { ru: 'Владелец счета', en: 'Account Name', bilingual: 'Владелец / Account Name' }
+            },
+            banks: {
+                sber: { name: 'ПАО Сбербанк / Sberbank of Russia', short: 'Сбер / Sber', sub: 'Sber Group', addr: 'ул. Вавилова, д. 19, Москва, 117997', phone: '900 / +7 495 500-55-50', web: 'sberbank.ru', color: '#21a038', currency: '₽', bsbLabel: 'БИК' },
+                tbank: { name: 'Т-Банк (Тинькофф) / T-Bank JSC', short: 'Т-Банк / T-Bank', sub: 'TCS Group', addr: 'Головинское шоссе, д. 5, корп. 1, Москва', phone: '+7 800 555-777-8', web: 'tbank.ru', color: '#ffdd2d', currency: '₽', bsbLabel: 'БИК' },
+                vtb: { name: 'Банк ВТБ (ПАО) / VTB Bank', short: 'ВТБ / VTB', sub: 'VTB Group', addr: 'ул. Большая Морская, д. 29, Санкт-Петербург', phone: '1000 / +7 495 777-24-24', web: 'vtb.ru', color: '#002882', currency: '₽', bsbLabel: 'БИК' },
+                alfa: { name: 'АО «Альфа-Банк» / Alfa-Bank', short: 'Альфа-Банк', sub: 'ABH Holdings', addr: 'ул. Каланчевская, д. 27, Москва, 107078', phone: '+7 495 788-88-78', web: 'alfabank.ru', color: '#ef3124', currency: '₽', bsbLabel: 'БИК' }
+            }
         }
     };
 
+    // Regional Aliases mapping
+    const REGION_ALIASES = {
+        jp: 'japan',
+        usa: 'us',
+        gb: 'uk',
+        de: 'eu',
+        ca: 'canada',
+        au: 'australia',
+        sg: 'singapore',
+        int: 'international',
+        africa: 'za',
+        south_africa: 'za',
+        korea: 'kr',
+        china: 'cn',
+        uae: 'ae',
+        new_zealand: 'nz',
+        brazil: 'br',
+        turkey: 'tr',
+        saudi: 'sa',
+        india: 'in',
+        russia: 'ru'
+    };
+
     // ──────────────────────────────────────────
-    // 2. CURRENCY DEFINITIONS & SYMBOLS
+    // 2. WORLD COUNTRIES CATALOG (ALL ISO-2 CODES)
+    // ──────────────────────────────────────────
+    const ALL_COUNTRIES = [
+        { code: 'ZA', name: 'South Africa (Africa)', flag: '🇿🇦', lang: 'af', currency: 'ZAR', dateFormat: 'YYYY/MM/DD' },
+        { code: 'AE', name: 'United Arab Emirates', flag: '🇦🇪', lang: 'ar', currency: 'AED', dateFormat: 'DD/MM/YYYY' },
+        { code: 'NZ', name: 'New Zealand', flag: '🇳🇿', lang: 'en', currency: 'NZD', dateFormat: 'DD/MM/YYYY' },
+        { code: 'AU', name: 'Australia', flag: '🇦🇺', lang: 'en', currency: 'AUD', dateFormat: 'DD/MM/YYYY' },
+        { code: 'KR', name: 'South Korea', flag: '🇰🇷', lang: 'ko', currency: 'KRW', dateFormat: 'YYYY.MM.DD' },
+        { code: 'CN', name: 'China', flag: '🇨🇳', lang: 'zh', currency: 'CNY', dateFormat: 'YYYY-MM-DD' },
+        { code: 'JP', name: 'Japan', flag: '🇯🇵', lang: 'ja', currency: 'JPY', dateFormat: 'YYYY/MM/DD' },
+        { code: 'US', name: 'United States', flag: '🇺🇸', lang: 'en', currency: 'USD', dateFormat: 'MM/DD/YYYY' },
+        { code: 'GB', name: 'United Kingdom', flag: '🇬🇧', lang: 'en', currency: 'GBP', dateFormat: 'DD/MM/YYYY' },
+        { code: 'DE', name: 'Germany (European Union)', flag: '🇩🇪', lang: 'de', currency: 'EUR', dateFormat: 'DD.MM.YYYY' },
+        { code: 'FR', name: 'France', flag: '🇫🇷', lang: 'fr', currency: 'EUR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'CA', name: 'Canada', flag: '🇨🇦', lang: 'en', currency: 'CAD', dateFormat: 'YYYY-MM-DD' },
+        { code: 'SG', name: 'Singapore', flag: '🇸🇬', lang: 'en', currency: 'SGD', dateFormat: 'DD/MM/YYYY' },
+        { code: 'BR', name: 'Brazil', flag: '🇧🇷', lang: 'pt', currency: 'BRL', dateFormat: 'DD/MM/YYYY' },
+        { code: 'TR', name: 'Turkey', flag: '🇹🇷', lang: 'tr', currency: 'TRY', dateFormat: 'DD.MM.YYYY' },
+        { code: 'SA', name: 'Saudi Arabia', flag: '🇸🇦', lang: 'ar', currency: 'SAR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'IN', name: 'India', flag: '🇮🇳', lang: 'hi', currency: 'INR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'RU', name: 'Russia', flag: '🇷🇺', lang: 'ru', currency: 'RUB', dateFormat: 'DD.MM.YYYY' },
+        { code: 'ES', name: 'Spain', flag: '🇪🇸', lang: 'es', currency: 'EUR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'IT', name: 'Italy', flag: '🇮🇹', lang: 'it', currency: 'EUR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'NL', name: 'Netherlands', flag: '🇳🇱', lang: 'nl', currency: 'EUR', dateFormat: 'DD-MM-YYYY' },
+        { code: 'PL', name: 'Poland', flag: '🇵🇱', lang: 'pl', currency: 'PLN', dateFormat: 'DD.MM.YYYY' },
+        { code: 'CH', name: 'Switzerland', flag: '🇨🇭', lang: 'de', currency: 'CHF', dateFormat: 'DD.MM.YYYY' },
+        { code: 'SE', name: 'Sweden', flag: '🇸🇪', lang: 'sv', currency: 'SEK', dateFormat: 'YYYY-MM-DD' },
+        { code: 'NO', name: 'Norway', flag: '🇳🇴', lang: 'no', currency: 'NOK', dateFormat: 'DD.MM.YYYY' },
+        { code: 'DK', name: 'Denmark', flag: '🇩🇰', lang: 'da', currency: 'DKK', dateFormat: 'DD.MM.YYYY' },
+        { code: 'FI', name: 'Finland', flag: '🇫🇮', lang: 'fi', currency: 'EUR', dateFormat: 'DD.MM.YYYY' },
+        { code: 'IE', name: 'Ireland', flag: '🇮🇪', lang: 'en', currency: 'EUR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'AT', name: 'Austria', flag: '🇦🇹', lang: 'de', currency: 'EUR', dateFormat: 'DD.MM.YYYY' },
+        { code: 'BE', name: 'Belgium', flag: '🇧🇪', lang: 'fr', currency: 'EUR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'PT', name: 'Portugal', flag: '🇵🇹', lang: 'pt', currency: 'EUR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'GR', name: 'Greece', flag: '🇬🇷', lang: 'el', currency: 'EUR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'CZ', name: 'Czech Republic', flag: '🇨🇿', lang: 'cs', currency: 'CZK', dateFormat: 'DD.MM.YYYY' },
+        { code: 'HU', name: 'Hungary', flag: '🇭🇺', lang: 'hu', currency: 'HUF', dateFormat: 'YYYY.MM.DD' },
+        { code: 'RO', name: 'Romania', flag: '🇷🇴', lang: 'ro', currency: 'RON', dateFormat: 'DD.MM.YYYY' },
+        { code: 'UA', name: 'Ukraine', flag: '🇺🇦', lang: 'uk', currency: 'UAH', dateFormat: 'DD.MM.YYYY' },
+        { code: 'KZ', name: 'Kazakhstan', flag: '🇰🇿', lang: 'ru', currency: 'KZT', dateFormat: 'DD.MM.YYYY' },
+        { code: 'IL', name: 'Israel', flag: '🇮🇱', lang: 'he', currency: 'ILS', dateFormat: 'DD/MM/YYYY' },
+        { code: 'TH', name: 'Thailand', flag: '🇹🇭', lang: 'th', currency: 'THB', dateFormat: 'DD/MM/YYYY' },
+        { code: 'VN', name: 'Vietnam', flag: '🇻🇳', lang: 'vi', currency: 'VND', dateFormat: 'DD/MM/YYYY' },
+        { code: 'ID', name: 'Indonesia', flag: '🇮🇩', lang: 'id', currency: 'IDR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'MY', name: 'Malaysia', flag: '🇲🇾', lang: 'ms', currency: 'MYR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'PH', name: 'Philippines', flag: '🇵🇭', lang: 'tl', currency: 'PHP', dateFormat: 'MM/DD/YYYY' },
+        { code: 'HK', name: 'Hong Kong', flag: '🇭🇰', lang: 'zh', currency: 'HKD', dateFormat: 'DD/MM/YYYY' },
+        { code: 'TW', name: 'Taiwan', flag: '🇹🇼', lang: 'zh', currency: 'TWD', dateFormat: 'YYYY/MM/DD' },
+        { code: 'MX', name: 'Mexico', flag: '🇲🇽', lang: 'es', currency: 'MXN', dateFormat: 'DD/MM/YYYY' },
+        { code: 'AR', name: 'Argentina', flag: '🇦🇷', lang: 'es', currency: 'ARS', dateFormat: 'DD/MM/YYYY' },
+        { code: 'CL', name: 'Chile', flag: '🇨🇱', lang: 'es', currency: 'CLP', dateFormat: 'DD/MM/YYYY' },
+        { code: 'CO', name: 'Colombia', flag: '🇨🇴', lang: 'es', currency: 'COP', dateFormat: 'DD/MM/YYYY' },
+        { code: 'PE', name: 'Peru', flag: '🇵🇪', lang: 'es', currency: 'PEN', dateFormat: 'DD/MM/YYYY' },
+        { code: 'EG', name: 'Egypt', flag: '🇪🇬', lang: 'ar', currency: 'EGP', dateFormat: 'DD/MM/YYYY' },
+        { code: 'NG', name: 'Nigeria', flag: '🇳🇬', lang: 'en', currency: 'NGN', dateFormat: 'DD/MM/YYYY' },
+        { code: 'KE', name: 'Kenya', flag: '🇰🇪', lang: 'en', currency: 'KES', dateFormat: 'DD/MM/YYYY' },
+        { code: 'GH', name: 'Ghana', flag: '🇬🇭', lang: 'en', currency: 'GHS', dateFormat: 'DD/MM/YYYY' },
+        { code: 'MA', name: 'Morocco', flag: '🇲🇦', lang: 'ar', currency: 'MAD', dateFormat: 'DD/MM/YYYY' },
+        { code: 'QA', name: 'Qatar', flag: '🇶🇦', lang: 'ar', currency: 'QAR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'KW', name: 'Kuwait', flag: '🇰🇼', lang: 'ar', currency: 'KWD', dateFormat: 'DD/MM/YYYY' },
+        { code: 'BH', name: 'Bahrain', flag: '🇧🇭', lang: 'ar', currency: 'BHD', dateFormat: 'DD/MM/YYYY' },
+        { code: 'OM', name: 'Oman', flag: '🇴🇲', lang: 'ar', currency: 'OMR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'JO', name: 'Jordan', flag: '🇯🇴', lang: 'ar', currency: 'JOD', dateFormat: 'DD/MM/YYYY' },
+        { code: 'LB', name: 'Lebanon', flag: '🇱🇧', lang: 'ar', currency: 'LBP', dateFormat: 'DD/MM/YYYY' },
+        { code: 'PK', name: 'Pakistan', flag: '🇵🇰', lang: 'en', currency: 'PKR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'BD', name: 'Bangladesh', flag: '🇧🇩', lang: 'en', currency: 'BDT', dateFormat: 'DD/MM/YYYY' },
+        { code: 'LK', name: 'Sri Lanka', flag: '🇱🇰', lang: 'en', currency: 'LKR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'IS', name: 'Iceland', flag: '🇮🇸', lang: 'en', currency: 'ISK', dateFormat: 'DD.MM.YYYY' },
+        { code: 'LU', name: 'Luxembourg', flag: '🇱🇺', lang: 'fr', currency: 'EUR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'CY', name: 'Cyprus', flag: '🇨🇾', lang: 'el', currency: 'EUR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'MT', name: 'Malta', flag: '🇲🇹', lang: 'en', currency: 'EUR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'EE', name: 'Estonia', flag: '🇪🇪', lang: 'en', currency: 'EUR', dateFormat: 'DD.MM.YYYY' },
+        { code: 'LV', name: 'Latvia', flag: '🇱🇻', lang: 'en', currency: 'EUR', dateFormat: 'DD.MM.YYYY' },
+        { code: 'LT', name: 'Lithuania', flag: '🇱🇹', lang: 'en', currency: 'EUR', dateFormat: 'DD.MM.YYYY' },
+        { code: 'SK', name: 'Slovakia', flag: '🇸🇰', lang: 'cs', currency: 'EUR', dateFormat: 'DD.MM.YYYY' },
+        { code: 'SI', name: 'Slovenia', flag: '🇸🇮', lang: 'en', currency: 'EUR', dateFormat: 'DD.MM.YYYY' },
+        { code: 'HR', name: 'Croatia', flag: '🇭🇷', lang: 'en', currency: 'EUR', dateFormat: 'DD.MM.YYYY' },
+        { code: 'BG', name: 'Bulgaria', flag: '🇧🇬', lang: 'en', currency: 'BGN', dateFormat: 'DD.MM.YYYY' },
+        { code: 'RS', name: 'Serbia', flag: '🇷🇸', lang: 'en', currency: 'RSD', dateFormat: 'DD.MM.YYYY' },
+        { code: 'GE', name: 'Georgia', flag: '🇬🇪', lang: 'en', currency: 'GEL', dateFormat: 'DD.MM.YYYY' },
+        { code: 'AM', name: 'Armenia', flag: '🇦🇲', lang: 'ru', currency: 'AMD', dateFormat: 'DD.MM.YYYY' },
+        { code: 'AZ', name: 'Azerbaijan', flag: '🇦🇿', lang: 'ru', currency: 'AZN', dateFormat: 'DD.MM.YYYY' },
+        { code: 'UZ', name: 'Uzbekistan', flag: '🇺🇿', lang: 'ru', currency: 'UZS', dateFormat: 'DD.MM.YYYY' },
+        { code: 'BY', name: 'Belarus', flag: '🇧🇾', lang: 'ru', currency: 'BYN', dateFormat: 'DD.MM.YYYY' },
+        { code: 'MD', name: 'Moldova', flag: '🇲🇩', lang: 'ro', currency: 'MDL', dateFormat: 'DD.MM.YYYY' },
+        { code: 'KH', name: 'Cambodia', flag: '🇰🇭', lang: 'en', currency: 'KHR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'LA', name: 'Laos', flag: '🇱🇦', lang: 'en', currency: 'LAK', dateFormat: 'DD/MM/YYYY' },
+        { code: 'MM', name: 'Myanmar', flag: '🇲🇲', lang: 'en', currency: 'MMK', dateFormat: 'DD/MM/YYYY' },
+        { code: 'NP', name: 'Nepal', flag: '🇳🇵', lang: 'en', currency: 'NPR', dateFormat: 'DD/MM/YYYY' },
+        { code: 'MN', name: 'Mongolia', flag: '🇲🇳', lang: 'en', currency: 'MNT', dateFormat: 'YYYY.MM.DD' },
+        { code: 'CR', name: 'Costa Rica', flag: '🇨🇷', lang: 'es', currency: 'CRC', dateFormat: 'DD/MM/YYYY' },
+        { code: 'PA', name: 'Panama', flag: '🇵🇦', lang: 'es', currency: 'USD', dateFormat: 'MM/DD/YYYY' },
+        { code: 'DO', name: 'Dominican Republic', flag: '🇩🇴', lang: 'es', currency: 'DOP', dateFormat: 'DD/MM/YYYY' },
+        { code: 'UY', name: 'Uruguay', flag: '🇺🇾', lang: 'es', currency: 'UYU', dateFormat: 'DD/MM/YYYY' },
+        { code: 'EC', name: 'Ecuador', flag: '🇪🇨', lang: 'es', currency: 'USD', dateFormat: 'DD/MM/YYYY' },
+        { code: 'TN', name: 'Tunisia', flag: '🇹🇳', lang: 'ar', currency: 'TND', dateFormat: 'DD/MM/YYYY' },
+        { code: 'DZ', name: 'Algeria', flag: '🇩🇿', lang: 'ar', currency: 'DZD', dateFormat: 'DD/MM/YYYY' }
+    ];
+
+    /**
+     * Resolves a region preset by key, code, or alias (case-insensitive)
+     */
+    function getRegion(keyOrCode) {
+        if (!keyOrCode) return REGIONS.japan;
+        const normalized = String(keyOrCode).trim().toLowerCase();
+
+        // 1. Direct hit on REGIONS (e.g. 'japan', 'us', 'uk', 'za', 'ae', 'kr', 'cn')
+        if (REGIONS[normalized]) return REGIONS[normalized];
+
+        // 2. Alias hit (e.g. 'jp' -> 'japan', 'africa' -> 'za', 'gb' -> 'uk')
+        if (REGION_ALIASES[normalized] && REGIONS[REGION_ALIASES[normalized]]) {
+            return REGIONS[REGION_ALIASES[normalized]];
+        }
+
+        // 3. Search by ISO-2 code in ALL_COUNTRIES
+        const upper = normalized.toUpperCase();
+        const found = ALL_COUNTRIES.find(c => c.code === upper || c.name.toLowerCase() === normalized);
+        if (found) {
+            // Check if there is an exact key matching the lowercase code
+            const codeLower = found.code.toLowerCase();
+            if (REGIONS[codeLower]) return REGIONS[codeLower];
+
+            // Construct on the fly
+            return {
+                id: codeLower,
+                code: found.code,
+                name: found.name,
+                flag: found.flag,
+                lang: found.lang || 'en',
+                defaultCurrency: found.currency || 'USD',
+                defaultDateFormat: found.dateFormat || 'DD/MM/YYYY',
+                numberFormat: { decPlaces: 2, thousandSep: ',', decSep: '.' },
+                idLabels: {
+                    primary: { en: 'Routing / Branch', bilingual: 'Routing / Branch Code' },
+                    secondary: { en: 'Account No.', bilingual: 'Account Number' },
+                    accountType: { en: 'Account Type', bilingual: 'Account Type' },
+                    accountName: { en: 'Account Name', bilingual: 'Account Name' }
+                },
+                banks: {
+                    nat: {
+                        name: 'National Bank of ' + found.name,
+                        short: 'National Bank',
+                        sub: found.name + ' Banking Corp',
+                        addr: '1 Central Plaza, ' + found.name,
+                        phone: '+1 800 000 000',
+                        web: 'bank.' + found.code.toLowerCase(),
+                        color: '#1e3c72',
+                        currency: found.currency,
+                        bsbLabel: 'Branch / Swift'
+                    },
+                    comm: {
+                        name: 'Commercial Bank of ' + found.name,
+                        short: 'Commercial Bank',
+                        sub: 'Standard Commercial Group',
+                        addr: '10 Financial Ave, ' + found.name,
+                        phone: '+1 800 111 222',
+                        web: 'commercial.' + found.code.toLowerCase(),
+                        color: '#008542',
+                        currency: found.currency,
+                        bsbLabel: 'Branch / Swift'
+                    }
+                }
+            };
+        }
+
+        return REGIONS.japan;
+    }
+
+    // ──────────────────────────────────────────
+    // 3. CURRENCY DEFINITIONS & SYMBOLS
     // ──────────────────────────────────────────
     const CURRENCIES = {
         USD: { code: 'USD', symbol: '$', symbolPosition: 'before', decPlaces: 2 },
@@ -206,15 +667,35 @@
         CAD: { code: 'CAD', symbol: 'CA$', symbolPosition: 'before', decPlaces: 2 },
         AUD: { code: 'AUD', symbol: 'A$', symbolPosition: 'before', decPlaces: 2 },
         SGD: { code: 'SGD', symbol: 'S$', symbolPosition: 'before', decPlaces: 2 },
+        ZAR: { code: 'ZAR', symbol: 'R', symbolPosition: 'before', decPlaces: 2 },
+        KRW: { code: 'KRW', symbol: '₩', symbolPosition: 'before', decPlaces: 0 },
+        CNY: { code: 'CNY', symbol: '¥', symbolPosition: 'before', decPlaces: 2 },
+        AED: { code: 'AED', symbol: 'AED', symbolPosition: 'before', decPlaces: 2 },
+        NZD: { code: 'NZD', symbol: 'NZ$', symbolPosition: 'before', decPlaces: 2 },
+        BRL: { code: 'BRL', symbol: 'R$', symbolPosition: 'before', decPlaces: 2 },
+        TRY: { code: 'TRY', symbol: '₺', symbolPosition: 'before', decPlaces: 2 },
+        SAR: { code: 'SAR', symbol: 'SAR', symbolPosition: 'before', decPlaces: 2 },
+        INR: { code: 'INR', symbol: '₹', symbolPosition: 'before', decPlaces: 2 },
+        RUB: { code: 'RUB', symbol: '₽', symbolPosition: 'after', decPlaces: 2 },
         CHF: { code: 'CHF', symbol: 'CHF', symbolPosition: 'before', decPlaces: 2 },
         THB: { code: 'THB', symbol: '฿', symbolPosition: 'before', decPlaces: 2 },
         KHR: { code: 'KHR', symbol: '៛', symbolPosition: 'after', decPlaces: 0 },
-        AED: { code: 'AED', symbol: 'AED', symbolPosition: 'before', decPlaces: 2 },
-        TRY: { code: 'TRY', symbol: '₺', symbolPosition: 'before', decPlaces: 2 },
-        VND: { code: 'VND', symbol: '₫', symbolPosition: 'after', decPlaces: 0 }
+        VND: { code: 'VND', symbol: '₫', symbolPosition: 'after', decPlaces: 0 },
+        PLN: { code: 'PLN', symbol: 'zł', symbolPosition: 'after', decPlaces: 2 },
+        SEK: { code: 'SEK', symbol: 'kr', symbolPosition: 'after', decPlaces: 2 },
+        NOK: { code: 'NOK', symbol: 'kr', symbolPosition: 'after', decPlaces: 2 },
+        DKK: { code: 'DKK', symbol: 'kr.', symbolPosition: 'after', decPlaces: 2 },
+        ILS: { code: 'ILS', symbol: '₪', symbolPosition: 'before', decPlaces: 2 },
+        MXN: { code: 'MXN', symbol: 'MX$', symbolPosition: 'before', decPlaces: 2 },
+        HKD: { code: 'HKD', symbol: 'HK$', symbolPosition: 'before', decPlaces: 2 },
+        TWD: { code: 'TWD', symbol: 'NT$', symbolPosition: 'before', decPlaces: 2 },
+        MYR: { code: 'MYR', symbol: 'RM', symbolPosition: 'before', decPlaces: 2 },
+        IDR: { code: 'IDR', symbol: 'Rp', symbolPosition: 'before', decPlaces: 0 },
+        PHP: { code: 'PHP', symbol: '₱', symbolPosition: 'before', decPlaces: 2 },
+        UAH: { code: 'UAH', symbol: '₴', symbolPosition: 'after', decPlaces: 2 }
     };
 
-    // Approximate cross rates vs USD (for realistic FX conversions)
+    // Approximate cross rates vs USD
     const FX_RATES_VS_USD = {
         USD: 1.0,
         EUR: 0.92,
@@ -223,149 +704,435 @@
         CAD: 1.39,
         AUD: 1.54,
         SGD: 1.34,
+        ZAR: 18.2,
+        KRW: 1390.0,
+        CNY: 7.24,
+        AED: 3.67,
+        NZD: 1.71,
+        BRL: 5.82,
+        TRY: 34.4,
+        SAR: 3.75,
+        INR: 84.4,
+        RUB: 100.5,
         CHF: 0.88,
         THB: 34.6,
         KHR: 4050,
-        AED: 3.67,
-        TRY: 34.4,
-        VND: 25400
+        VND: 25400,
+        PLN: 4.12,
+        SEK: 10.9,
+        NOK: 11.0,
+        DKK: 7.05,
+        ILS: 3.72,
+        MXN: 20.4,
+        HKD: 7.78,
+        TWD: 32.5,
+        MYR: 4.47,
+        IDR: 15900,
+        PHP: 58.8,
+        UAH: 41.5
     };
 
     // ──────────────────────────────────────────
-    // 3. I18N DICTIONARY FOR STATEMENT TERMS
+    // 4. I18N DICTIONARY FOR STATEMENT TERMS (ALL GEOS)
     // ──────────────────────────────────────────
     const I18N_TERMS = {
         accountTypeSavings: {
             ja: '普通預金',
+            af: 'Spaarrekening',
+            ko: '보통예금',
+            zh: '储蓄账户',
+            ar: 'حساب توفير',
             de: 'Sparkonto',
-            fr: 'Compte d\'épargne',
+            fr: "Compte d'épargne",
             es: 'Cuenta de Ahorros',
+            pt: 'Conta Poupança',
+            it: 'Conto Deposito',
+            ru: 'Сберегательный счет',
+            tr: 'Tasarruf Hesabı',
+            nl: 'Spaarrekening',
+            pl: 'Konto Oszczędnościowe',
+            hi: 'बचत खाता',
+            th: 'บัญชีออมทรัพย์',
+            vi: 'Tài khoản tiết kiệm',
+            id: 'Rekening Tabungan',
             en: 'Savings Account'
         },
         accountTypeChecking: {
             ja: '当座預金',
+            af: 'Tjekrekening',
+            ko: '당좌예금',
+            zh: '活期支票账户',
+            ar: 'حساب جاري',
             de: 'Girokonto',
             fr: 'Compte Courant',
             es: 'Cuenta Corriente',
+            pt: 'Conta Corrente',
+            it: 'Conto Corrente',
+            ru: 'Текущий счет',
+            tr: 'Vadesiz Mevduat Hesabı',
+            nl: 'Betaalrekening',
+            pl: 'Konto Bieżące',
+            hi: 'चालू खाता',
+            th: 'บัญชีกระแสรายวัน',
+            vi: 'Tài khoản thanh toán',
+            id: 'Rekening Giro',
             en: 'Checking Account'
         },
         accountTypeBusiness: {
             ja: 'ビジネス口座',
+            af: 'Besigheidsrekening',
+            ko: '기업예금',
+            zh: '企业结算账户',
+            ar: 'حساب تجاري',
             de: 'Geschäftskonto',
             fr: 'Compte Professionnel',
             es: 'Cuenta Comercial',
+            pt: 'Conta Empresarial',
+            it: 'Conto Business',
+            ru: 'Бизнес-счет',
+            tr: 'Ticari Hesap',
+            nl: 'Zakelijke Rekening',
+            pl: 'Konto Firmowe',
+            hi: 'व्यापारिक खाता',
+            th: 'บัญชีธุรกิจ',
+            vi: 'Tài khoản doanh nghiệp',
+            id: 'Rekening Bisnis',
             en: 'Business Account'
         },
         accountNo: {
             ja: '口座番号',
+            af: 'Rekeningnommer',
+            ko: '계좌번호',
+            zh: '账号',
+            ar: 'رقم الحساب',
             de: 'Kontonummer',
             fr: 'Numéro de compte',
             es: 'Número de cuenta',
+            pt: 'Número da Conta',
+            it: 'Numero di Conto',
+            ru: 'Номер счета',
+            tr: 'Hesap Numarası',
+            nl: 'Rekeningnummer',
+            pl: 'Numer Rachunku',
+            hi: 'खाता संख्या',
+            th: 'เลขที่บัญชี',
+            vi: 'Số tài khoản',
+            id: 'Nomor Rekening',
             en: 'Account No.'
         },
         accountName: {
             ja: '口座名義',
+            af: 'Rekeningnaam',
+            ko: '예금주',
+            zh: '户名',
+            ar: 'اسم صاحب الحساب',
             de: 'Kontoinhaber',
             fr: 'Titulaire du compte',
             es: 'Titular de la cuenta',
+            pt: 'Titular da Conta',
+            it: 'Intestatario del Conto',
+            ru: 'Владелец счета',
+            tr: 'Hesap Sahibi',
+            nl: 'Rekeninghouder',
+            pl: 'Posiadacz Rachunku',
+            hi: 'खाताधारक का नाम',
+            th: 'ชื่อบัญชี',
+            vi: 'Tên chủ tài khoản',
+            id: 'Nama Pemilik Rekening',
             en: 'Account Name'
         },
         accountType: {
             ja: '口座種別',
+            af: 'Rekeningtipe',
+            ko: '계좌종류',
+            zh: '账户类型',
+            ar: 'نوع الحساب',
             de: 'Kontoart',
             fr: 'Type de compte',
             es: 'Tipo de cuenta',
+            pt: 'Tipo de Conta',
+            it: 'Tipo di Conto',
+            ru: 'Тип счета',
+            tr: 'Hesap Türü',
+            nl: 'Rekeningtype',
+            pl: 'Typ Rachunku',
+            hi: 'खाते का प्रकार',
+            th: 'ประเภทบัญชี',
+            vi: 'Loại tài khoản',
+            id: 'Jenis Rekening',
             en: 'Account Type'
         },
         dateOpened: {
             ja: '開設日',
+            af: 'Datum Geopen',
+            ko: '개설일자',
+            zh: '开户日期',
+            ar: 'تاريخ الفتح',
             de: 'Eröffnungsdatum',
-            fr: 'Date d\'ouverture',
+            fr: "Date d'ouverture",
             es: 'Fecha de apertura',
+            pt: 'Data de Abertura',
+            it: 'Data di Apertura',
+            ru: 'Дата открытия',
+            tr: 'Açılış Tarihi',
+            nl: 'Openingsdatum',
+            pl: 'Data Otwarcia',
+            hi: 'खोलने की तिथि',
+            th: 'วันที่เปิดบัญชี',
+            vi: 'Ngày mở',
+            id: 'Tanggal Pembukaan',
             en: 'Date Opened'
         },
         statementPeriod: {
             ja: '取引明細期間',
+            af: 'Staatstydperk',
+            ko: '거래내역 기간',
+            zh: '账单周期',
+            ar: 'فترة كشف الحساب',
             de: 'Kontoauszugszeitraum',
             fr: 'Période du relevé',
             es: 'Período del extracto',
+            pt: 'Período do Extrato',
+            it: 'Periodo Estratto Conto',
+            ru: 'Период выписки',
+            tr: 'Hesap Özeti Dönemi',
+            nl: 'Afschriftperiode',
+            pl: 'Okres Wyciągu',
+            hi: 'विवरण अवधि',
+            th: 'รอบระยะเวลาบัญชี',
+            vi: 'Kỳ sao kê',
+            id: 'Periode Laporan',
             en: 'Statement Period'
         },
         openingBalance: {
             ja: '前回残高',
+            af: 'Beginsaldo',
+            ko: '이월잔액',
+            zh: '期初余额',
+            ar: 'الرصيد الافتتاحي',
             de: 'Anfangssaldo',
             fr: 'Solde initial',
             es: 'Saldo inicial',
+            pt: 'Saldo Inicial',
+            it: 'Saldo Iniziale',
+            ru: 'Начальный остаток',
+            tr: 'Dönem Başı Bakiye',
+            nl: 'Beginsaldo',
+            pl: 'Saldo Początkowe',
+            hi: 'प्रारंभिक शेष',
+            th: 'ยอดยกมา',
+            vi: 'Số dư đầu kỳ',
+            id: 'Saldo Awal',
             en: 'Opening Balance'
         },
         credits: {
             ja: '入金合計',
+            af: "Krediete / Deposito's",
+            ko: '입금총액',
+            zh: '存入总额',
+            ar: 'إجمالي الإيداعات',
             de: 'Gutschriften',
             fr: 'Total crédits',
             es: 'Total abonos',
+            pt: 'Total de Créditos',
+            it: 'Totale Accrediti',
+            ru: 'Всего поступлений',
+            tr: 'Toplam Yatan',
+            nl: 'Totaal Bij',
+            pl: 'Uznania / Wpływy',
+            hi: 'जमा राशि',
+            th: 'ยอดเงินเข้า',
+            vi: 'Tổng tiền vào',
+            id: 'Total Kredit',
             en: 'Credits / Deposits'
         },
         debits: {
             ja: '出金合計',
+            af: 'Debiete / Onttrekkings',
+            ko: '출금총액',
+            zh: '支出总额',
+            ar: 'إجمالي السحوبات',
             de: 'Belastungen',
             fr: 'Total débits',
             es: 'Total cargos',
+            pt: 'Total de Débitos',
+            it: 'Totale Addebiti',
+            ru: 'Всего списаний',
+            tr: 'Toplam Çekilen',
+            nl: 'Totaal Af',
+            pl: 'Obciążenia / Wydatki',
+            hi: 'निकासी राशि',
+            th: 'ยอดเงินออก',
+            vi: 'Tổng tiền ra',
+            id: 'Total Debit',
             en: 'Debits / Withdrawals'
         },
         closingBalance: {
             ja: '現在残高',
+            af: 'Eindsaldo',
+            ko: '최종잔액',
+            zh: '期末余额',
+            ar: 'الرصيد الختامي',
             de: 'Schlusssaldo',
             fr: 'Nouveau solde',
             es: 'Saldo final',
+            pt: 'Saldo Final',
+            it: 'Saldo Finale',
+            ru: 'Исходящий остаток',
+            tr: 'Dönem Sonu Bakiye',
+            nl: 'Eindsaldo',
+            pl: 'Saldo Końcowe',
+            hi: 'अंतिम शेष',
+            th: 'ยอดคงเหลือยกไป',
+            vi: 'Số dư cuối kỳ',
+            id: 'Saldo Akhir',
             en: 'Closing Balance'
         },
         date: {
             ja: '日付',
+            af: 'Datum',
+            ko: '거래일자',
+            zh: '交易日期',
+            ar: 'التاريخ',
             de: 'Datum',
             fr: 'Date',
             es: 'Fecha',
+            pt: 'Data',
+            it: 'Data',
+            ru: 'Дата',
+            tr: 'Tarih',
+            nl: 'Datum',
+            pl: 'Data',
+            hi: 'तारीख',
+            th: 'วันที่',
+            vi: 'Ngày',
+            id: 'Tanggal',
             en: 'Date'
         },
         details: {
             ja: '取引内容',
+            af: 'Besonderhede',
+            ko: '거래내용',
+            zh: '交易摘要 / 详情',
+            ar: 'تفاصيل المعاملة',
             de: 'Beschreibung / Details',
             fr: 'Détails des opérations',
             es: 'Concepto / Detalles',
+            pt: 'Descrição / Lançamento',
+            it: 'Descrizione Operazione',
+            ru: 'Назначение платежа',
+            tr: 'Açıklama / İşlem',
+            nl: 'Omschrijving',
+            pl: 'Opis Operacji',
+            hi: 'विवरण',
+            th: 'รายการ',
+            vi: 'Chi tiết giao dịch',
+            id: 'Keterangan Transaksi',
             en: 'Transaction Details'
         },
         amount: {
             ja: '金額',
+            af: 'Bedrag',
+            ko: '거래금액',
+            zh: '交易金额',
+            ar: 'المبلغ',
             de: 'Betrag',
             fr: 'Montant',
             es: 'Importe',
+            pt: 'Valor',
+            it: 'Importo',
+            ru: 'Сумма',
+            tr: 'Tutar',
+            nl: 'Bedrag',
+            pl: 'Kwota',
+            hi: 'राशि',
+            th: 'จำนวนเงิน',
+            vi: 'Số tiền',
+            id: 'Jumlah',
             en: 'Amount'
         },
         balance: {
             ja: '残高',
+            af: 'Saldo',
+            ko: '현재잔액',
+            zh: '账户余额',
+            ar: 'الرصيد',
             de: 'Saldo',
             fr: 'Solde',
             es: 'Saldo',
+            pt: 'Saldo',
+            it: 'Saldo',
+            ru: 'Остаток',
+            tr: 'Bakiye',
+            nl: 'Saldo',
+            pl: 'Saldo',
+            hi: 'शेष राशि',
+            th: 'ยอดคงเหลือ',
+            vi: 'Số dư',
+            id: 'Saldo',
             en: 'Balance'
         },
         page: {
             ja: 'ページ 1 / 1',
+            af: 'Bladsy 1 van 1',
+            ko: '페이지 1 / 1',
+            zh: '第 1 页 / 共 1 页',
+            ar: 'صفحة 1 من 1',
             de: 'Seite 1 von 1',
             fr: 'Page 1 sur 1',
             es: 'Página 1 de 1',
+            pt: 'Página 1 de 1',
+            it: 'Pagina 1 di 1',
+            ru: 'Стр. 1 из 1',
+            tr: 'Sayfa 1 / 1',
+            nl: 'Pagina 1 van 1',
+            pl: 'Strona 1 z 1',
+            hi: 'पृष्ठ 1 / 1',
+            th: 'หน้า 1 / 1',
+            vi: 'Trang 1 / 1',
+            id: 'Halaman 1 dari 1',
             en: 'Page 1 of 1'
         },
         issueDate: {
             ja: '発行日',
+            af: 'Uitreikingsdatum',
+            ko: '발급일자',
+            zh: '打印日期',
+            ar: 'تاريخ الإصدار',
             de: 'Ausstellungsdatum',
-            fr: 'Date d\'émission',
+            fr: "Date d'émission",
             es: 'Fecha de emisión',
+            pt: 'Data de Emissão',
+            it: 'Data di Emissione',
+            ru: 'Дата формирования',
+            tr: 'Düzenleme Tarihi',
+            nl: 'Aanmaakdatum',
+            pl: 'Data Wystawienia',
+            hi: 'जारी करने की तिथि',
+            th: 'วันที่ออกเอกสาร',
+            vi: 'Ngày phát hành',
+            id: 'Tanggal Penerbitan',
             en: 'Issue Date'
         },
         disclaimer: {
             ja: '本明細書は発行時点の情報に基づいて作成されています。',
+            af: 'Hierdie staat is amptelik en akkuraat ten tye van uitreiking.',
+            ko: '본 거래명세서는 발급일 기준 공식 기록입니다.',
+            zh: '本账单为发证时系统记录之准确对账单。',
+            ar: 'هذا الكشف رسمي ودقيق في تاريخ إصداره.',
             de: 'Dieser Auszug entspricht dem Stand zum Zeitpunkt der Ausstellung.',
             fr: 'Ce relevé est exact au moment de son émission.',
             es: 'Este extracto es exacto al momento de su emisión.',
+            pt: 'Este extrato é exato e oficial no momento de sua emissão.',
+            it: 'Il presente estratto conto è conforme alle scritture contabili.',
+            ru: 'Выписка сформирована банком и действительна на момент выдачи.',
+            tr: 'Bu hesap ekstresi düzenlenme anındaki resmi kayıttır.',
+            nl: 'Dit afschrift is accuraat op het moment van uitgifte.',
+            pl: 'Wyciąg sporządzony elektronicznie, zgodny ze stanem rachunku.',
+            hi: 'यह विवरण जारी करने के समय सटीक और आधिकारिक है।',
+            th: 'ใบแจ้งยอดนี้ถูกต้องและเป็นทางการ ณ วันที่ออกเอกสาร',
+            vi: 'Bản sao kê này chính xác tại thời điểm phát hành.',
+            id: 'Laporan ini akurat dan resmi pada saat diterbitkan.',
             en: 'This statement is accurate at the time of issue.'
         }
     };
@@ -381,11 +1148,11 @@
         if (mode === 'english' || lang === 'en') return en;
         if (mode === 'local') return loc;
         // bilingual
-        return loc === en ? en : `${loc} / ${en}`;
+        return loc === en ? en : (loc + ' / ' + en);
     }
 
     // ──────────────────────────────────────────
-    // 4. DATE AND MONEY FORMATTING
+    // 5. DATE AND MONEY FORMATTING
     // ──────────────────────────────────────────
     const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const MONTH_NAMES_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -398,344 +1165,272 @@
         const dt = d instanceof Date ? d : new Date(d);
         if (isNaN(dt.getTime())) return String(d);
 
+        const pat = pattern || 'DD MMM YYYY';
+        const day = dt.getDate();
+        const dd = String(day).padStart(2, '0');
+        const month = dt.getMonth();
+        const mm = String(month + 1).padStart(2, '0');
+        const mmm = MONTH_NAMES_SHORT[month];
+        const mmmm = MONTH_NAMES_FULL[month];
         const yyyy = dt.getFullYear();
-        const mm = String(dt.getMonth() + 1).padStart(2, '0');
-        const dd = String(dt.getDate()).padStart(2, '0');
-        const mShort = MONTH_NAMES_SHORT[dt.getMonth()];
-        const mFull = MONTH_NAMES_FULL[dt.getMonth()];
 
-        switch (pattern) {
-            case 'DD.MM.YYYY':
-                return `${dd}.${mm}.${yyyy}`;
-            case 'MM/DD/YYYY':
-                return `${mm}/${dd}/${yyyy}`;
-            case 'YYYY/MM/DD':
-                return `${yyyy}/${mm}/${dd}`;
-            case 'YYYY-MM-DD':
-                return `${yyyy}-${mm}-${dd}`;
-            case 'DD/MM/YYYY':
-                return `${dd}/${mm}/${yyyy}`;
-            case 'MMM DD, YYYY':
-                return `${mShort} ${dd}, ${yyyy}`;
-            case 'DD MMM YYYY':
-            default:
-                return `${dd} ${mShort} ${yyyy}`;
-        }
+        return pat
+            .replace(/YYYY/g, yyyy)
+            .replace(/MMMM/g, mmmm)
+            .replace(/MMM/g, mmm)
+            .replace(/MM/g, mm)
+            .replace(/DD/g, dd);
     }
 
     /**
-     * Format money with currency symbol, decimals, and custom delimiters
+     * Format money with currency symbol, position, and separators
      */
-    function formatMoney(amount, currencyCode, opts) {
-        const cCode = (currencyCode || 'USD').toUpperCase();
-        const cur = CURRENCIES[cCode] || { code: cCode, symbol: cCode + ' ', symbolPosition: 'before', decPlaces: 2 };
-        const o = opts || {};
-        const dec = typeof o.decPlaces === 'number' ? o.decPlaces : cur.decPlaces;
-        const thousandSep = o.thousandSep !== undefined ? o.thousandSep : ',';
-        const decSep = o.decSep !== undefined ? o.decSep : '.';
+    function formatMoney(amount, currencyCode, options) {
+        const num = Number(amount) || 0;
+        const isNegative = num < 0;
+        const absVal = Math.abs(num);
 
-        const val = Math.abs(Number(amount) || 0);
-        const fixed = val.toFixed(dec);
+        const cur = CURRENCIES[currencyCode] || { code: currencyCode || 'USD', symbol: currencyCode || '$', symbolPosition: 'before', decPlaces: 2 };
+        const opts = options || {};
+
+        const decPlaces = typeof opts.decPlaces === 'number' ? opts.decPlaces : cur.decPlaces;
+        const thousandSep = typeof opts.thousandSep === 'string' ? opts.thousandSep : ',';
+        const decSep = typeof opts.decSep === 'string' ? opts.decSep : '.';
+        const withPlus = Boolean(opts.withPlus);
+
+        // Format number part
+        const fixed = absVal.toFixed(decPlaces);
         const parts = fixed.split('.');
-        const intPart = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, thousandSep);
-        const numStr = dec > 0 ? (intPart + decSep + (parts[1] || '')) : intPart;
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, thousandSep);
+        const formattedNum = parts.length > 1 && decPlaces > 0 ? parts.join(decSep) : parts[0];
 
-        const sign = Number(amount) < 0 ? '-' : (o.withPlus && Number(amount) > 0 ? '+' : '');
-        const sym = cur.symbol;
-
+        // Format symbol
+        const sym = opts.symbol || cur.symbol;
+        let str = '';
         if (cur.symbolPosition === 'after') {
-            return `${sign}${numStr} ${sym}`.trim();
+            str = formattedNum + ' ' + sym;
+        } else {
+            str = sym + formattedNum;
         }
-        return `${sign}${sym}${numStr}`;
+
+        if (isNegative) {
+            return '-' + str;
+        }
+        if (withPlus && num > 0) {
+            return '+' + str;
+        }
+        return str;
     }
 
-    // ──────────────────────────────────────────
-    // 5. FX CONVERTER & TRAVELER ENGINE
-    // ──────────────────────────────────────────
     /**
-     * Compute foreign exchange conversion between currencies
+     * FX Cross Converter with realistic bank markup
      */
-    function convertFX(baseCurrency, targetCurrency, baseAmount, fxMarkupPercent) {
-        const b = (baseCurrency || 'USD').toUpperCase();
-        const t = (targetCurrency || 'USD').toUpperCase();
-        const rateB = FX_RATES_VS_USD[b] || 1.0;
-        const rateT = FX_RATES_VS_USD[t] || 1.0;
+    function convertFX(baseCurrency, targetCurrency, baseAmount, markupPercent) {
+        const amt = Number(baseAmount) || 0;
+        const markup = typeof markupPercent === 'number' ? markupPercent : 1.5;
 
-        // Rate: 1 baseCurrency = X targetCurrency
-        const rawCrossRate = rateT / rateB;
-        const targetAmount = baseAmount * rawCrossRate;
+        const rateBase = FX_RATES_VS_USD[baseCurrency] || 1.0;
+        const rateTarget = FX_RATES_VS_USD[targetCurrency] || 1.0;
 
-        // FX markup fee on base currency (e.g. 1.5% bank markup)
-        const markupPct = fxMarkupPercent || 0;
-        const fee = baseAmount * (markupPct / 100);
+        // Base -> USD -> Target
+        const rawCrossRate = rateTarget / rateBase;
+        const finalRate = rawCrossRate * (1 - (markup / 100));
+        const converted = amt * finalRate;
+        const fee = amt * (markup / 100);
 
         return {
-            baseCurrency: b,
-            targetCurrency: t,
-            baseAmount,
-            targetAmount: Math.round(targetAmount * 100) / 100,
-            rate: rawCrossRate,
-            fee: Math.round(fee * 100) / 100,
-            markupPct
+            baseCurrency: baseCurrency,
+            targetCurrency: targetCurrency,
+            baseAmount: amt,
+            convertedAmount: Math.round(converted * 100) / 100,
+            rate: Math.round(rawCrossRate * 10000) / 10000,
+            effectiveRate: Math.round(finalRate * 10000) / 10000,
+            markupPercent: markup,
+            fee: Math.round(fee * 100) / 100
         };
     }
 
+    /**
+     * Truncates descriptor string to emulate POS/ATM terminal constraints
+     */
+    function truncateDescriptor(desc, maxLen) {
+        if (!desc || !maxLen || desc.length <= maxLen) return desc || '';
+        return desc.slice(0, maxLen).trim();
+    }
+
     // ──────────────────────────────────────────
-    // 6. SCENARIO PRESETS & MERCHANT POOLS
+    // 6. MERCHANT POOLS & SCENARIOS
     // ──────────────────────────────────────────
     const MERCHANT_POOLS = {
-        travel: [
-            { desc: 'AIRBNB *HM94KL7 BOOKING', cat: 'travel', min: 80, max: 450, cur: 'USD' },
-            { desc: 'BOOKING.COM *HOTEL RES', cat: 'travel', min: 65, max: 320, cur: 'EUR' },
-            { desc: 'AGODA *BANGKOK RESORT', cat: 'travel', min: 1400, max: 6200, cur: 'THB' },
-            { desc: 'MARRIOTT HOTELS & SUITES', cat: 'travel', min: 140, max: 480, cur: 'USD' },
-            { desc: 'GRAB *RIDES & TRANSPORT', cat: 'travel', min: 120, max: 580, cur: 'THB' },
-            { desc: 'UBER *TRIP RIDESHARE', cat: 'travel', min: 14, max: 48, cur: 'USD' },
-            { desc: 'BANGKOK AIRWAYS TICKET', cat: 'travel', min: 2800, max: 8500, cur: 'THB' },
-            { desc: 'DUTY FREE AIRPORT BKK', cat: 'travel', min: 35, max: 210, cur: 'USD' },
-            { desc: 'ATM CASH WITHDRAWAL BKK', cat: 'travel', min: 5000, max: 10000, cur: 'THB', isAtm: true },
-            { desc: 'STARBUCKS AIRPORT TERMINAL', cat: 'travel', min: 180, max: 420, cur: 'THB' },
-            { desc: '7-ELEVEN SUKHUMVIT BANGKOK', cat: 'travel', min: 140, max: 680, cur: 'THB' },
-            { desc: 'BOLT *RIDE PHUKET TH', cat: 'travel', min: 220, max: 650, cur: 'THB' },
-            { desc: 'SIEM REAP ANGKOR PASS', cat: 'travel', min: 37, max: 72, cur: 'USD' }
-        ],
         everyday: [
-            { desc: 'WHOLE FOODS MARKET #1042', cat: 'grocery', min: 32, max: 185 },
-            { desc: 'TRADER JOE\'S #541 QPS', cat: 'grocery', min: 24, max: 115 },
-            { desc: 'TESCO EXPRESS 3942', cat: 'grocery', min: 12, max: 65 },
-            { desc: 'CARREFOUR CITY SUPERMARCHE', cat: 'grocery', min: 18, max: 94 },
-            { desc: 'SHELL OIL 57421894', cat: 'gas', min: 35, max: 85 },
-            { desc: 'BP CONNECT HIGHWAY 101', cat: 'gas', min: 40, max: 92 },
-            { desc: 'STARBUCKS COFFEE #29401', cat: 'dining', min: 4.5, max: 18 },
-            { desc: 'MCDONALD\'S RESTAURANT #49', cat: 'dining', min: 8, max: 32 },
-            { desc: 'LOCAL BISTRO & CAFE', cat: 'dining', min: 22, max: 78 },
-            { desc: 'CVS PHARMACY #04921', cat: 'medical', min: 14, max: 68 },
-            { desc: 'BOOTS PHARMACY CENTRAL', cat: 'medical', min: 9, max: 54 },
-            { desc: 'PARKMOBILE PARKING APP', cat: 'transport', min: 4, max: 18 },
-            { desc: 'METRO COMMUTE TICKET', cat: 'transport', min: 5, max: 25 },
-            { desc: 'SQ *GREEN ARTISAN BAKERY', cat: 'local', min: 6.5, max: 28 },
-            { desc: 'SUMUP *CORNER CAFE & DELI', cat: 'local', min: 8, max: 34 }
+            { desc: 'WHOLE FOODS MKT #10291', cat: 'grocery', min: 28, max: 240, recurring: false },
+            { desc: 'TRADER JOE\'S #542 GLENDALE', cat: 'grocery', min: 18, max: 155, recurring: false },
+            { desc: 'TARGET T-0892 BROOKLYN', cat: 'shop', min: 14, max: 190, recurring: false },
+            { desc: 'CHEVRON 0092144 SAN JOSE', cat: 'gas', min: 35, max: 95, recurring: false },
+            { desc: 'SHELL OIL 5744923188', cat: 'gas', min: 40, max: 85, recurring: false },
+            { desc: 'STARBUCKS STORE #04821', cat: 'coffee', min: 4.5, max: 22, recurring: false },
+            { desc: 'SWEETGREEN METRO CENTER', cat: 'restaurant', min: 16, max: 48, recurring: false },
+            { desc: 'CHIPOTLE ONLINE ORDER 914', cat: 'restaurant', min: 12, max: 42, recurring: false },
+            { desc: 'CVS PHARMACY #03194', cat: 'health', min: 8, max: 74, recurring: false },
+            { desc: 'CON EDISON DIRECT DEBIT', cat: 'utility', min: 85, max: 240, recurring: true }
+        ],
+        travel: [
+            { desc: 'DELTA AIR LINES 0062491', cat: 'airline', min: 180, max: 920, recurring: false },
+            { desc: 'UNITED AIRLINES ONLINE', cat: 'airline', min: 210, max: 840, recurring: false },
+            { desc: 'MARRIOTT HOTEL TOKYO GINZA', cat: 'hotel', min: 180, max: 620, recurring: false, origCurrency: 'JPY', origRate: 154.5 },
+            { desc: 'HILTON PARIS OPERA', cat: 'hotel', min: 220, max: 580, recurring: false, origCurrency: 'EUR', origRate: 0.92 },
+            { desc: 'UBER TRIP HELP.UBER.COM', cat: 'transport', min: 14, max: 78, recurring: false },
+            { desc: 'GRAB HOLDINGS SINGAPORE', cat: 'transport', min: 12, max: 45, recurring: false, origCurrency: 'SGD', origRate: 1.34 },
+            { desc: 'SUICA MOBILE CHARGE TOKYO', cat: 'transit', min: 20, max: 80, recurring: false, origCurrency: 'JPY', origRate: 154.5 },
+            { desc: 'DUTY FREE HEATHROW T5', cat: 'shop', min: 45, max: 310, recurring: false, origCurrency: 'GBP', origRate: 0.79 },
+            { desc: 'SIXT CAR RENTAL BERLIN', cat: 'car', min: 85, max: 390, recurring: false, origCurrency: 'EUR', origRate: 0.92 }
         ],
         business: [
-            { desc: 'AWS CLOUD SERVICES #9401', cat: 'saas', min: 45, max: 820 },
-            { desc: 'GOOGLE WORKSPACE SUITE', cat: 'saas', min: 12, max: 72, recurring: true },
-            { desc: 'GITHUB INC *ORGANIZATION', cat: 'saas', min: 21, max: 63, recurring: true },
-            { desc: 'OPENAI *API USAGE SERVICE', cat: 'saas', min: 25, max: 350 },
-            { desc: 'ANTHROPIC CLAUDE API SVC', cat: 'saas', min: 30, max: 400 },
-            { desc: 'VERCEL INC *PRO HOSTING', cat: 'saas', min: 20, max: 60, recurring: true },
-            { desc: 'FIGMA *DESIGN TEAMS TEAM', cat: 'saas', min: 15, max: 90, recurring: true },
-            { desc: 'SLACK TECHNOLOGIES INC', cat: 'saas', min: 18, max: 85, recurring: true },
-            { desc: 'NOTION LABS INC WORKSPACE', cat: 'saas', min: 10, max: 50, recurring: true },
-            { desc: 'NAMECHEAP *DOMAINS & DNS', cat: 'domain', min: 14, max: 58 },
-            { desc: 'CLOUDFLARE INC SUBSCRIPTION', cat: 'saas', min: 20, max: 120, recurring: true },
-            { desc: 'ZOOM VIDEO COMMUNICATIONS', cat: 'saas', min: 15.99, max: 49.99, recurring: true },
-            { desc: 'HETZNER ONLINE GMBH CLOUD', cat: 'saas', min: 16, max: 110 }
+            { desc: 'AMAZON WEB SERVICES AWS.AMAZON', cat: 'cloud', min: 180, max: 1450, recurring: true },
+            { desc: 'GOOGLE CLOUD PLATFORM GSUITE', cat: 'cloud', min: 45, max: 520, recurring: true },
+            { desc: 'GITHUB INC *SUBSCRIPTION', cat: 'dev', min: 21, max: 120, recurring: true },
+            { desc: 'OPENAI *CHATGPT SUBSCRIP', cat: 'ai', min: 20, max: 200, recurring: true },
+            { desc: 'ANTHROPIC *CLAUDE PRO', cat: 'ai', min: 20, max: 100, recurring: true },
+            { desc: 'SLACK TECHNOLOGIES INC', cat: 'saas', min: 35, max: 280, recurring: true },
+            { desc: 'NOTION LABS INC', cat: 'saas', min: 15, max: 96, recurring: true },
+            { desc: 'FIGMA *MONTHLY SUB', cat: 'design', min: 15, max: 75, recurring: true },
+            { desc: 'ZOOM VIDEO COMMUNICATIONS', cat: 'saas', min: 14.99, max: 60, recurring: true }
         ],
         subscriptions: [
-            { desc: 'NETFLIX.COM MONTHLY PLAN', cat: 'sub', min: 15.99, max: 22.99, recurring: true },
-            { desc: 'SPOTIFY USA PREMIUM MUSIC', cat: 'sub', min: 11.99, max: 17.99, recurring: true },
-            { desc: 'APPLE.COM/BILL ITUNES SVC', cat: 'sub', min: 2.99, max: 14.99, recurring: true },
-            { desc: 'YOUTUBE PREMIUM INDIVIDUAL', cat: 'sub', min: 13.99, max: 22.99, recurring: true },
-            { desc: 'CHATGPT PLUS SUBSCRIPTION', cat: 'sub', min: 20, max: 20, recurring: true },
-            { desc: 'AMAZON PRIME MEMBERSHIP', cat: 'sub', min: 14.99, max: 14.99, recurring: true },
-            { desc: 'MIDJOURNEY AI MONTHLY', cat: 'sub', min: 30, max: 60, recurring: true },
-            { desc: 'DISNEY PLUS STREAMING', cat: 'sub', min: 9.99, max: 15.99, recurring: true },
-            { desc: 'ADOBE CREATIVE CLOUD PLAN', cat: 'sub', min: 54.99, max: 89.99, recurring: true }
+            { desc: 'NETFLIX.COM 866-579-7172', cat: 'sub', min: 15.49, max: 22.99, recurring: true },
+            { desc: 'SPOTIFY USA 877-778-1161', cat: 'sub', min: 10.99, max: 19.99, recurring: true },
+            { desc: 'APPLE.COM/BILL 866-712-7753', cat: 'sub', min: 2.99, max: 29.99, recurring: true },
+            { desc: 'AMAZON PRIME PMTS 888-802-3080', cat: 'sub', min: 14.99, max: 14.99, recurring: true },
+            { desc: 'YOUTUBE PREMIUM GOOGLE', cat: 'sub', min: 13.99, max: 22.99, recurring: true },
+            { desc: 'NEW YORK TIMES DIGITAL', cat: 'sub', min: 4.00, max: 25.00, recurring: true },
+            { desc: 'CLOUDFLARE INC SUBSCRIP', cat: 'sub', min: 20.00, max: 20.00, recurring: true }
         ],
         income: [
-            { ja: '給与振込 SALARY DEPOSIT', de: 'GEHALT / SALARY PAYMENT', fr: 'VIREMENT SALAIRE', en: 'DIRECT DEPOSIT SALARY PAYROLL', min: 2800, max: 5200 },
-            { ja: '振込入金 WIRE TRANSFER IN', de: 'ÜBERWEISUNGSGUTSCHRIFT', fr: 'VIREMENT REÇU', en: 'CLIENT INVOICE WIRE SETTLEMENT', min: 1200, max: 3500 },
-            { ja: '利息 INTEREST CREDIT', de: 'ZINSGUTSCHRIFT', fr: 'INTÉRÊTS CRÉDITEURS', en: 'MONTHLY INTEREST CREDIT', min: 4, max: 28 }
+            { desc: 'DIRECT DEP EMPLOYER PAYROLL', cat: 'salary', min: 2800, max: 7500 },
+            { desc: 'AUTOMATIC SALARY CREDIT', cat: 'salary', min: 2500, max: 6200 },
+            { desc: 'INTEREST PAYMENT EARNED', cat: 'interest', min: 4.5, max: 65 },
+            { desc: 'TRANSFER CREDIT ONLINE REF', cat: 'transfer', min: 150, max: 1800 }
         ]
     };
 
     /**
-     * Truncate long merchant descriptors realistically like banking POS terminals
-     */
-    function truncateDescriptor(text, maxLen) {
-        if (!maxLen || !text) return text;
-        const clean = String(text).trim();
-        if (clean.length <= maxLen) return clean;
-        return clean.slice(0, maxLen).trim();
-    }
-
-    // ──────────────────────────────────────────
-    // 7. BALANCED GENERATOR ENGINE
-    // ──────────────────────────────────────────
-    /**
-     * Random integer between a and b inclusive
-     */
-    function randomInt(a, b) {
-        return Math.floor(Math.random() * (b - a + 1)) + a;
-    }
-
-    /**
-     * Pick random item from array
-     */
-    function pickRandom(arr) {
-        if (!arr || !arr.length) return null;
-        return arr[Math.floor(Math.random() * arr.length)];
-    }
-
-    /**
-     * Generate transactions with strict balance invariant:
-     * Opening Balance + Sum(Credits) - Sum(Debits) = Closing Balance
+     * Generator engine for realistic transactions enforcing exact balance formula
      */
     function generateStatementTransactions(config) {
-        const cfg = config || {};
-        const region = REGIONS[cfg.country] || REGIONS.japan;
-        const baseCurrency = (cfg.accountCurrency || region.defaultCurrency || 'USD').toUpperCase();
-        const baseCurInfo = CURRENCIES[baseCurrency] || CURRENCIES.USD;
+        const country = config.country || 'us';
+        const reg = getRegion(country);
+        const baseCurrency = config.accountCurrency || reg.defaultCurrency || 'USD';
+        const card4 = config.cardNumber ? String(config.cardNumber).replace(/\s/g, '').slice(-4) : '1016';
 
-        const from = cfg.dateFrom ? new Date(cfg.dateFrom) : new Date(Date.now() - 30 * 86400000);
-        const to = cfg.dateTo ? new Date(cfg.dateTo) : new Date();
-        let days = Math.ceil((to - from) / 86400000);
-        if (days < 1) days = 30;
-        if (days > 90) days = 90;
+        const dFrom = config.dateFrom ? new Date(config.dateFrom) : new Date(Date.now() - 30 * 86400000);
+        const dTo = config.dateTo ? new Date(config.dateTo) : new Date();
+        const diffDays = Math.max(7, Math.min(60, Math.ceil((dTo - dFrom) / 86400000)));
 
-        const scenario = cfg.scenario || 'everyday'; // 'travel' | 'everyday' | 'business' | 'subscriptions' | 'mixed'
-        const isTraveler = cfg.travelerMode || scenario === 'travel';
-        const fxMarkup = cfg.fxMarkupPercent || 1.5;
-        const fxSettlementMode = cfg.fxSettlementMode || 'direct'; // 'direct' | 'markup' | 'subaccount'
-        const truncationLen = cfg.truncationLength || 0; // 0 = off, 22, 28, 35
-        const card4 = cfg.cardNumber ? String(cfg.cardNumber).replace(/\s/g, '').slice(-4) : '1016';
+        const openBal = typeof config.openingBalance === 'number' && !isNaN(config.openingBalance)
+            ? config.openingBalance
+            : (baseCurrency === 'JPY' || baseCurrency === 'KRW' ? 450000 : 4250.00);
 
-        // Scale factors for JPY vs USD/EUR
-        const isJpyBase = baseCurrency === 'JPY';
-        const moneyMultiplier = isJpyBase ? 150 : 1;
+        const scenario = config.scenario || 'everyday';
+        const isTraveler = Boolean(config.travelerMode);
+        const fxMarkup = typeof config.fxMarkupPercent === 'number' ? config.fxMarkupPercent : 1.5;
+        const fxMode = config.fxSettlementMode || 'markup';
+        const truncLen = Number(config.truncationLength) || 0;
 
-        // Balance handling:
-        let openBal = typeof cfg.openingBalance === 'number' && cfg.openingBalance > 0
-            ? cfg.openingBalance
-            : (isJpyBase ? randomInt(350000, 2200000) : randomInt(2500, 18000));
+        // Choose merchant pools
+        let pool = [];
+        if (scenario === 'mixed') {
+            pool = [].concat(MERCHANT_POOLS.everyday, MERCHANT_POOLS.subscriptions, MERCHANT_POOLS.business);
+        } else if (MERCHANT_POOLS[scenario]) {
+            pool = MERCHANT_POOLS[scenario];
+        } else {
+            pool = MERCHANT_POOLS.everyday;
+        }
+
+        if (isTraveler && scenario !== 'travel') {
+            pool = pool.concat(MERCHANT_POOLS.travel);
+        }
 
         const transactions = [];
 
-        // 1. Recurring Subscriptions schedule (fixed on day 5, 12, 19, 25)
-        const subPool = MERCHANT_POOLS.subscriptions;
-        const scheduledSubDays = [5, 15, 24];
-        scheduledSubDays.forEach(dayOffset => {
-            const txDate = new Date(from);
-            txDate.setDate(from.getDate() + dayOffset);
-            if (txDate <= to) {
-                const item = pickRandom(subPool);
-                let amt = Math.round((randomInt(item.min * 100, item.max * 100) / 100) * moneyMultiplier);
-                if (isJpyBase) amt = Math.round(amt);
-                const desc = truncateDescriptor(item.desc, truncationLen);
-                transactions.push({
-                    date: txDate,
-                    desc: desc,
-                    card: card4,
-                    amount: amt,
-                    type: 'debit',
-                    category: 'subscription',
-                    fx: null
-                });
-            }
-        });
+        // 1. Add 1-2 Salary / Income credits
+        const salaryCount = diffDays >= 28 ? 2 : 1;
+        for (let i = 0; i < salaryCount; i++) {
+            const dayOffset = Math.floor((diffDays / (salaryCount + 1)) * (i + 1));
+            const txDate = new Date(dFrom.getTime() + dayOffset * 86400000);
+            const incMerchant = MERCHANT_POOLS.income[i % MERCHANT_POOLS.income.length];
+            const scale = (baseCurrency === 'JPY' || baseCurrency === 'KRW') ? 140 : 1;
+            const amt = Math.round((incMerchant.min + Math.random() * (incMerchant.max - incMerchant.min)) * scale * 100) / 100;
 
-        // 2. Salary / Funding Inflow (1-2 credits per month)
-        const incomeOffsets = [randomInt(1, 4), randomInt(15, 20)];
-        incomeOffsets.forEach(pd => {
-            const txDate = new Date(from);
-            txDate.setDate(from.getDate() + pd);
-            if (txDate <= to) {
-                const incItem = pickRandom(MERCHANT_POOLS.income);
-                const lang = region.lang || 'en';
-                const incTitle = incItem[lang] || incItem.en;
-                let incAmt = Math.round((randomInt(incItem.min * 100, incItem.max * 100) / 100) * moneyMultiplier);
-                if (isJpyBase) incAmt = Math.round(incAmt);
-                transactions.push({
-                    date: txDate,
-                    desc: truncateDescriptor(incTitle, truncationLen),
-                    card: null,
-                    amount: incAmt,
-                    type: 'credit',
-                    category: 'income',
-                    fx: null
-                });
-            }
-        });
-
-        // 3. Regular daily transactions based on selected scenario
-        let activePool = [];
-        if (scenario === 'travel') {
-            activePool = MERCHANT_POOLS.travel;
-        } else if (scenario === 'business') {
-            activePool = MERCHANT_POOLS.business;
-        } else if (scenario === 'subscriptions') {
-            activePool = MERCHANT_POOLS.subscriptions;
-        } else if (scenario === 'mixed') {
-            activePool = MERCHANT_POOLS.everyday.concat(MERCHANT_POOLS.travel, MERCHANT_POOLS.business);
-        } else {
-            activePool = MERCHANT_POOLS.everyday;
+            transactions.push({
+                date: txDate,
+                desc: truncateDescriptor(incMerchant.desc, truncLen),
+                card: card4,
+                amount: amt,
+                type: 'credit',
+                category: 'income',
+                fx: null
+            });
         }
 
-        for (let day = 0; day < days; day++) {
-            const txDate = new Date(from);
-            txDate.setDate(from.getDate() + day);
-            if (txDate > to) break;
+        // 2. Add Interest Credit near end of period
+        const intDate = new Date(dTo.getTime() - 2 * 86400000);
+        const intScale = (baseCurrency === 'JPY' || baseCurrency === 'KRW') ? 140 : 1;
+        const intAmt = Math.round((6.5 + Math.random() * 25) * intScale * 100) / 100;
+        transactions.push({
+            date: intDate,
+            desc: truncateDescriptor('INTEREST PAYMENT EARNED', truncLen),
+            card: card4,
+            amount: intAmt,
+            type: 'credit',
+            category: 'interest',
+            fx: null
+        });
 
-            // 0 to 3 transactions per day
-            const txCount = randomInt(0, 3);
-            for (let t = 0; t < txCount; t++) {
-                const item = pickRandom(activePool);
-                if (!item) continue;
+        // 3. Generate daily debits
+        const numDebits = Math.max(10, Math.min(45, Math.floor(diffDays * 0.95)));
+        for (let j = 0; j < numDebits; j++) {
+            const randomDay = Math.floor(Math.random() * diffDays);
+            const txDate = new Date(dFrom.getTime() + randomDay * 86400000);
+            const m = pool[Math.floor(Math.random() * pool.length)];
 
-                let txAmountInBase = 0;
-                let fxInfo = null;
+            const scale = (baseCurrency === 'JPY' || baseCurrency === 'KRW') ? 140 : 1;
+            let rawAmt = (m.min + Math.random() * (m.max - m.min)) * scale;
+            rawAmt = Math.round(rawAmt * 100) / 100;
 
-                // Check if FX conversion is involved (traveler mode or item has specific foreign currency)
-                const isForeign = isTraveler && (item.cur || Math.random() < 0.65);
-                const origCurrency = isForeign
-                    ? (item.cur || (baseCurrency === 'USD' ? 'THB' : (baseCurrency === 'EUR' ? 'USD' : 'EUR')))
-                    : baseCurrency;
+            // FX details if traveler mode or merchant has foreign currency
+            let fxObj = null;
+            if (isTraveler && m.origCurrency && m.origCurrency !== baseCurrency) {
+                const markupToApply = fxMode === 'direct' ? 0 : (fxMode === 'subaccount' ? 0 : fxMarkup);
+                const fxData = convertFX(baseCurrency, m.origCurrency, rawAmt, markupToApply);
 
-                if (origCurrency !== baseCurrency) {
-                    // Item in foreign currency
-                    let rawForeignAmt = randomInt(item.min * 10, item.max * 10) / 10;
-                    if (origCurrency === 'THB' || origCurrency === 'JPY' || origCurrency === 'KHR') {
-                        rawForeignAmt = Math.round(rawForeignAmt * 10);
-                    }
-                    const fx = convertFX(baseCurrency, origCurrency, 1, fxMarkup);
-                    // Base amount = foreign / rate
-                    let baseAmt = rawForeignAmt / fx.rate;
-                    if (fxSettlementMode === 'markup') {
-                        baseAmt = baseAmt * (1 + (fxMarkup / 100));
-                    }
-                    baseAmt = Math.round(baseAmt * 100) / 100;
-                    if (isJpyBase) baseAmt = Math.round(baseAmt);
-
-                    txAmountInBase = baseAmt;
-                    fxInfo = {
-                        origCurrency,
-                        origAmount: rawForeignAmt,
-                        rate: fx.rate,
-                        markupPct: fxMarkup,
-                        mode: fxSettlementMode,
-                        settlementText: fxSettlementMode === 'subaccount'
-                            ? `Debited from ${origCurrency} pocket (0% FX fee)`
-                            : `FX Rate: 1 ${baseCurrency} = ${fx.rate.toFixed(4)} ${origCurrency}${fxMarkup > 0 ? ` (incl. ${fxMarkup}% fee)` : ''}`
-                    };
+                let settlementText = '';
+                if (fxMode === 'subaccount') {
+                    settlementText = 'Multi-Currency Pocket (0% FX Fee)';
+                } else if (fxMode === 'direct') {
+                    settlementText = 'Direct Rate: 1 ' + baseCurrency + ' = ' + fxData.rate + ' ' + m.origCurrency;
                 } else {
-                    let baseAmt = Math.round((randomInt(item.min * 100, item.max * 100) / 100) * moneyMultiplier);
-                    if (isJpyBase) baseAmt = Math.round(baseAmt);
-                    txAmountInBase = baseAmt;
+                    settlementText = 'FX Rate: ' + fxData.effectiveRate + ' (incl ' + markupToApply + '% fee)';
                 }
 
-                if (txAmountInBase <= 0) txAmountInBase = isJpyBase ? 500 : 5.00;
-
-                const useCard = !item.isAtm && Math.random() > 0.25;
-                transactions.push({
-                    date: txDate,
-                    desc: truncateDescriptor(item.desc, truncationLen),
-                    card: useCard ? card4 : null,
-                    amount: txAmountInBase,
-                    type: 'debit',
-                    category: item.cat || 'general',
-                    fx: fxInfo
-                });
+                fxObj = {
+                    origCurrency: m.origCurrency,
+                    origAmount: fxData.convertedAmount,
+                    rate: fxData.effectiveRate,
+                    fee: fxData.fee,
+                    settlementMode: fxMode,
+                    settlementText: settlementText
+                };
             }
+
+            transactions.push({
+                date: txDate,
+                desc: truncateDescriptor(m.desc, truncLen),
+                card: card4,
+                amount: rawAmt,
+                type: 'debit',
+                category: m.cat,
+                fx: fxObj
+            });
         }
 
         // Sort chronologically
@@ -774,11 +1469,15 @@
     // PUBLIC API EXPORT
     // ──────────────────────────────────────────
     return {
+        LANG_NAMES,
         REGIONS,
+        REGION_ALIASES,
+        ALL_COUNTRIES,
         CURRENCIES,
         FX_RATES_VS_USD,
         I18N_TERMS,
         MERCHANT_POOLS,
+        getRegion,
         resolveTerm,
         formatDate,
         formatMoney,
