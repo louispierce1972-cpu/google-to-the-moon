@@ -37,7 +37,16 @@ var _BS = {
     fxMarkupPercent: 1.5,
     fxSettlementMode: 'markup',   // 'direct' | 'markup' | 'subaccount'
     truncationLength: 0,          // 0 = full, 22, 28, 35
-    pdfPageSize: 'a4'             // 'a4' | 'letter'
+    pdfPageSize: 'a4',            // 'a4' | 'letter'
+    // New v4.2 features: Sorting, Dual-Currency Equivalent & Custom Bank
+    sortOrder: 'desc',            // 'desc' (Today/newest first, сверху вниз) | 'asc' (Oldest first, снизу вверх)
+    showEquivalent: false,        // boolean
+    equivalentCurrency: '',       // auto defaults to country national currency (e.g. JPY when in Japan)
+    customBankName: '',
+    customBankSub: '',
+    customBankAddr: '',
+    customBankPhone: '',
+    customBankWeb: ''
 };
 
 // Legacy compatibility shim for _BS_BANKS
@@ -74,12 +83,45 @@ function _bsRegion() {
     return (core && core.REGIONS && core.REGIONS.japan) || { id: 'japan', lang: 'ja', defaultCurrency: 'JPY', banks: _BS_BANKS.japan };
 }
 
-// Helper: current bank object
+// Helper: current bank object (including custom bank)
 function _bsB() {
     var reg = _bsRegion();
+    if (_BS.bank === 'custom') {
+        var name = _BS.customBankName || 'Custom Commercial Bank';
+        return {
+            name: name,
+            short: name,
+            sub: _BS.customBankSub || 'Official Banking Institution',
+            addr: _BS.customBankAddr || 'Financial District Headquarters',
+            phone: _BS.customBankPhone || '+1 800 555 0199',
+            web: _BS.customBankWeb || 'bank.com',
+            color: _BS.brandColor || '#1e3c72',
+            currency: _BS.accountCurrency,
+            bsbLabel: (reg.idLabels && reg.idLabels.primary && (reg.idLabels.primary[_BS.termMode] || reg.idLabels.primary.en)) || 'Branch / Routing'
+        };
+    }
     if (reg.banks && reg.banks[_BS.bank]) return reg.banks[_BS.bank];
     var first = Object.keys(reg.banks || {})[0];
     return reg.banks ? reg.banks[first] : _BS_BANKS.japan.mufg;
+}
+
+// Helper: dual-currency equivalent info
+function _bsGetEquivInfo() {
+    var reg = _bsRegion();
+    var targetCur = _BS.equivalentCurrency || reg.defaultCurrency || 'USD';
+    var baseCur = _BS.accountCurrency || 'USD';
+    var active = Boolean(_BS.showEquivalent && targetCur && baseCur !== targetCur && typeof _BS_CORE !== 'undefined');
+    var rate = 1;
+    if (active) {
+        var fx = _BS_CORE.convertFX(baseCur, targetCur, 1, 0);
+        rate = (fx && fx.rate) ? fx.rate : 1;
+    }
+    return {
+        active: active,
+        baseCurrency: baseCur,
+        targetCurrency: targetCur,
+        rate: rate
+    };
 }
 
 // Helper: format money using core
@@ -134,7 +176,8 @@ function _bsGen() {
             travelerMode: _BS.travelerMode,
             fxMarkupPercent: Number(_BS.fxMarkupPercent) || 1.5,
             fxSettlementMode: _BS.fxSettlementMode,
-            truncationLength: Number(_BS.truncationLength) || 0
+            truncationLength: Number(_BS.truncationLength) || 0,
+            sortOrder: _BS.sortOrder || 'desc'
         };
         var res = _BS_CORE.generateStatementTransactions(cfg);
         _BS.openingBalance = res.openingBalance;
@@ -177,7 +220,7 @@ function _bsRenderBankLogo(bank) {
         '</div>' +
         '<div>' +
         '<div style="font-size:17px;font-weight:800;color:' + color + ';letter-spacing:-.3px;line-height:1.1">' + shortName + '</div>' +
-        '<div style="font-size:8px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:#888">Official Bank Statement</div>' +
+        '<div style="font-size:8px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:#888">' + _bsE(bank.sub || 'Official Bank Statement') + '</div>' +
         '</div></div>';
 }
 
@@ -219,6 +262,7 @@ function _bsPreviewClassic() {
     var dateStr = _bsD(new Date());
     var fromD = new Date(_BS.dateFrom), toD = new Date(_BS.dateTo);
     var logo = _bsRenderBankLogo(bank);
+    var equiv = _bsGetEquivInfo();
 
     var rows = '', idx = 0;
     _BS.transactions.forEach(function (tx) {
@@ -236,11 +280,18 @@ function _bsPreviewClassic() {
                 'FX: ' + origFmt + ' · ' + _bsE(tx.fx.settlementText) + '</div>';
         }
 
+        var equivAmtHTML = '';
+        var equivBalHTML = '';
+        if (equiv.active) {
+            equivAmtHTML = '<div style="font-size:8px;color:#64748b;font-weight:400;margin-top:1px">≈ ' + (isCr ? '+' : '-') + _bsF(tx.amount * equiv.rate, equiv.targetCurrency) + '</div>';
+            equivBalHTML = '<div style="font-size:8px;color:#64748b;font-weight:400;margin-top:1px">≈ ' + _bsF(tx.balance * equiv.rate, equiv.targetCurrency) + '</div>';
+        }
+
         rows += '<tr ' + S + '="' + bg + '">' +
             '<td ' + S + '="padding:5px 10px;border-bottom:1px solid #eee;font-size:10px;white-space:nowrap;vertical-align:middle;color:#555">' + _bsD(tx.date) + '</td>' +
             '<td ' + S + '="padding:5px 10px;border-bottom:1px solid #eee;font-size:10px;vertical-align:middle">' + det + '</td>' +
-            '<td ' + S + '="padding:5px 10px;border-bottom:1px solid #eee;font-size:10px;text-align:right;white-space:nowrap;vertical-align:middle;' + amtColor + '">' + amtS + '</td>' +
-            '<td ' + S + '="padding:5px 10px;border-bottom:1px solid #eee;font-size:10px;text-align:right;white-space:nowrap;vertical-align:middle;font-weight:600">' + _bsF(tx.balance, _BS.accountCurrency) + '</td>' +
+            '<td ' + S + '="padding:5px 10px;border-bottom:1px solid #eee;font-size:10px;text-align:right;white-space:nowrap;vertical-align:middle;' + amtColor + '">' + amtS + equivAmtHTML + '</td>' +
+            '<td ' + S + '="padding:5px 10px;border-bottom:1px solid #eee;font-size:10px;text-align:right;white-space:nowrap;vertical-align:middle;font-weight:600">' + _bsF(tx.balance, _BS.accountCurrency) + equivBalHTML + '</td>' +
             '</tr>';
         idx++;
     });
@@ -255,20 +306,33 @@ function _bsPreviewClassic() {
     var P = '<div class="bs2-wrap"><div id="bs-page" ' + S + '="width:794px;min-height:1123px;background:#fff;padding:0;font-family:\'Hiragino Kaku Gothic Pro\',\'Meiryo\',Helvetica,Arial,sans-serif;color:#222;box-shadow:0 4px 24px rgba(0,0,0,.35);box-sizing:border-box;margin:0 auto;flex-shrink:0">';
     P += '<div ' + S + '="height:4px;background:' + color + '"></div>';
     P += '<div ' + S + '="padding:22px 36px 14px;display:flex;justify-content:space-between;align-items:flex-start">';
-    P += '<div>' + logo + '<div ' + S + '="font-size:8px;color:#888;margin-top:5px;line-height:1.4">' + _bsE(bank.name) + '<br>' + _bsE(bank.addr) + '<br>Tel: ' + _bsE(bank.phone) + '</div></div>';
+    P += '<div>' + logo + '<div ' + S + '="font-size:8px;color:#888;margin-top:5px;line-height:1.4">' + _bsE(bank.name) + (bank.sub ? '<br><span style="color:#64748b">' + _bsE(bank.sub) + '</span>' : '') + '<br>' + _bsE(bank.addr) + '<br>Tel: ' + _bsE(bank.phone) + '</div></div>';
     P += '<div ' + S + '="text-align:right;border:1px solid #ddd;padding:8px 14px;border-radius:3px;min-width:180px;background:#fafafa"><div ' + S + '="font-size:8px;color:#888;letter-spacing:.8px;margin-bottom:2px">' + _bsTerm('accountNo') + '</div><div ' + S + '="font-size:13px;font-weight:700;letter-spacing:1px;margin-bottom:4px">' + _bsE(_BS.routingNumber) + ' ' + _bsE(_BS.accountNumber) + '</div><div ' + S + '="font-size:8px;color:#888;letter-spacing:.8px">' + _bsTerm('page') + ' · ' + _bsE(_BS.accountCurrency) + '</div></div></div>';
     P += '<div ' + S + '="height:1px;background:#e5e7eb;margin:0 36px"></div>';
     P += '<div ' + S + '="padding:14px 36px 10px;display:flex;gap:24px">';
     P += '<div ' + S + '="flex:1"><div ' + S + '="font-size:12px;font-weight:700;margin-bottom:3px">' + _bsE(_BS.holderName) + '</div><div ' + S + '="font-size:10px;color:#444;line-height:1.5">' + addrLine + '</div><div ' + S + '="font-size:9px;color:#888;margin-top:6px">' + _bsTerm('issueDate') + ': ' + dateStr + '</div></div>';
     P += '<div ' + S + '="min-width:270px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:10px 14px"><table ' + S + '="border-collapse:collapse;width:100%">' + acctRowsHTML + '</table></div></div>';
-    P += '<div ' + S + '="padding:0 36px 8px;font-size:9px;color:#64748b">' + _bsTerm('statementPeriod') + ': ' + _bsD(fromD) + ' — ' + _bsD(toD) + '</div>';
+    P += '<div ' + S + '="padding:0 36px 8px;font-size:9px;color:#64748b;display:flex;justify-content:space-between;align-items:center"><span>' + _bsTerm('statementPeriod') + ': ' + _bsD(fromD) + ' — ' + _bsD(toD) + '</span><span style="font-size:8px;color:#94a3b8">' + (_BS.sortOrder === 'desc' ? '⬇️ Newest First' : '⬆️ Oldest First') + '</span></div>';
+
+    // FX Reference Banner if Dual-Currency Equivalent is active
+    if (equiv.active) {
+        P += '<div ' + S + '="margin:0 36px 8px;padding:5px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:4px;font-size:8px;color:#334155;display:flex;align-items:center;justify-content:space-between">' +
+            '<span>💱 <strong>Conversion Reference:</strong> 1 ' + _bsE(equiv.baseCurrency) + ' = ' + equiv.rate + ' ' + _bsE(equiv.targetCurrency) + ' (National Currency Equivalent)</span>' +
+            '<span style="font-weight:600;color:#0284c7">Dual-Currency Display</span>' +
+            '</div>';
+    }
+
+    var opEq = equiv.active ? '<div style="font-size:8px;font-weight:500;color:#64748b;margin-top:2px">≈ ' + _bsF(_BS.openingBalance * equiv.rate, equiv.targetCurrency) + '</div>' : '';
+    var crEq = equiv.active ? '<div style="font-size:8px;font-weight:500;color:#166534;margin-top:2px">≈ +' + _bsF(_BS.totalCredits * equiv.rate, equiv.targetCurrency) + '</div>' : '';
+    var dbEq = equiv.active ? '<div style="font-size:8px;font-weight:500;color:#991b1b;margin-top:2px">≈ -' + _bsF(_BS.totalDebits * equiv.rate, equiv.targetCurrency) + '</div>' : '';
+    var clEq = equiv.active ? '<div style="font-size:8px;font-weight:500;color:rgba(255,255,255,.8);margin-top:2px">≈ ' + _bsF(_BS.closingBalance * equiv.rate, equiv.targetCurrency) + '</div>' : '';
 
     // 4 Summary Metric Cards
     P += '<div ' + S + '="display:flex;margin:0 36px 8px;border-radius:4px;overflow:hidden;border:1px solid #e2e8f0">';
-    P += '<div ' + S + '="flex:1;background:#f8fafc;padding:8px 10px;text-align:center;border-right:1px solid #e2e8f0"><div ' + S + '="font-size:8px;text-transform:uppercase;letter-spacing:.6px;color:#64748b;margin-bottom:2px">' + _bsTerm('openingBalance') + '</div><div ' + S + '="font-size:12px;font-weight:700">' + _bsF(_BS.openingBalance, _BS.accountCurrency) + '</div></div>';
-    P += '<div ' + S + '="flex:1;background:#f0fdf4;padding:8px 10px;text-align:center;border-right:1px solid #e2e8f0"><div ' + S + '="font-size:8px;text-transform:uppercase;letter-spacing:.6px;color:#166534;margin-bottom:2px">' + _bsTerm('credits') + '</div><div ' + S + '="font-size:12px;font-weight:700;color:#16a34a">' + _bsF(_BS.totalCredits, _BS.accountCurrency, { withPlus: true }) + '</div></div>';
-    P += '<div ' + S + '="flex:1;background:#fef2f2;padding:8px 10px;text-align:center;border-right:1px solid #e2e8f0"><div ' + S + '="font-size:8px;text-transform:uppercase;letter-spacing:.6px;color:#991b1b;margin-bottom:2px">' + _bsTerm('debits') + '</div><div ' + S + '="font-size:12px;font-weight:700;color:#dc2626">-' + _bsF(_BS.totalDebits, _BS.accountCurrency) + '</div></div>';
-    P += '<div ' + S + '="flex:1;background:' + color + ';padding:8px 10px;text-align:center"><div ' + S + '="font-size:8px;text-transform:uppercase;letter-spacing:.6px;color:rgba(255,255,255,.8);margin-bottom:2px">' + _bsTerm('closingBalance') + '</div><div ' + S + '="font-size:12px;font-weight:700;color:#fff">' + _bsF(_BS.closingBalance, _BS.accountCurrency) + '</div></div></div>';
+    P += '<div ' + S + '="flex:1;background:#f8fafc;padding:8px 10px;text-align:center;border-right:1px solid #e2e8f0"><div ' + S + '="font-size:8px;text-transform:uppercase;letter-spacing:.6px;color:#64748b;margin-bottom:2px">' + _bsTerm('openingBalance') + '</div><div ' + S + '="font-size:12px;font-weight:700">' + _bsF(_BS.openingBalance, _BS.accountCurrency) + '</div>' + opEq + '</div>';
+    P += '<div ' + S + '="flex:1;background:#f0fdf4;padding:8px 10px;text-align:center;border-right:1px solid #e2e8f0"><div ' + S + '="font-size:8px;text-transform:uppercase;letter-spacing:.6px;color:#166534;margin-bottom:2px">' + _bsTerm('credits') + '</div><div ' + S + '="font-size:12px;font-weight:700;color:#16a34a">' + _bsF(_BS.totalCredits, _BS.accountCurrency, { withPlus: true }) + '</div>' + crEq + '</div>';
+    P += '<div ' + S + '="flex:1;background:#fef2f2;padding:8px 10px;text-align:center;border-right:1px solid #e2e8f0"><div ' + S + '="font-size:8px;text-transform:uppercase;letter-spacing:.6px;color:#991b1b;margin-bottom:2px">' + _bsTerm('debits') + '</div><div ' + S + '="font-size:12px;font-weight:700;color:#dc2626">-' + _bsF(_BS.totalDebits, _BS.accountCurrency) + '</div>' + dbEq + '</div>';
+    P += '<div ' + S + '="flex:1;background:' + color + ';padding:8px 10px;text-align:center"><div ' + S + '="font-size:8px;text-transform:uppercase;letter-spacing:.6px;color:rgba(255,255,255,.8);margin-bottom:2px">' + _bsTerm('closingBalance') + '</div><div ' + S + '="font-size:12px;font-weight:700;color:#fff">' + _bsF(_BS.closingBalance, _BS.accountCurrency) + '</div>' + clEq + '</div></div>';
 
     // Transactions Table
     P += '<div ' + S + '="padding:0 36px"><table ' + S + '="width:100%;border-collapse:collapse"><thead><tr>' +
@@ -294,19 +358,33 @@ function _bsPreviewNeobank() {
     var dateStr = _bsD(new Date());
     var fromD = new Date(_BS.dateFrom), toD = new Date(_BS.dateTo);
     var logo = _bsRenderBankLogo(bank);
+    var equiv = _bsGetEquivInfo();
 
     var rows = '', idx = 0;
     _BS.transactions.forEach(function (tx) {
         var isCr = tx.type === 'credit';
         var amtS = isCr ? _bsF(tx.amount, _BS.accountCurrency, { withPlus: true }) : '-' + _bsF(tx.amount, _BS.accountCurrency);
-        var amtColor = isCr ? 'color:#10b981;font-weight:700;' : 'color:#111827;font-weight:600;';
-        var icon = isCr ? '📥' : (tx.fx ? '✈️' : (tx.category === 'subscription' ? '🔄' : '💳'));
+        var amtColor = isCr ? 'color:#059669;' : 'color:#111827;';
+
+        var icon = '💳';
+        if (tx.category === 'income') icon = '💰';
+        else if (tx.category === 'interest') icon = '📈';
+        else if (tx.category === 'airline' || tx.category === 'hotel') icon = '✈️';
+        else if (tx.category === 'sub') icon = '🔄';
+        else if (tx.category === 'cloud' || tx.category === 'ai') icon = '💻';
+        else if (tx.category === 'restaurant' || tx.category === 'coffee') icon = '☕';
 
         var fxLine = '';
         if (tx.fx) {
-            var origFmt = _bsF(tx.fx.origAmount, tx.fx.origCurrency);
-            fxLine = '<div ' + S + '="font-size:8px;color:#d97706;background:#fef3c7;padding:1px 6px;border-radius:4px;display:inline-block;margin-top:2px">' +
-                origFmt + ' · ' + _bsE(tx.fx.settlementText) + '</div>';
+            fxLine = '<div style="font-size:8px;color:#b45309;margin-top:2px">' +
+                'FX: ' + _bsF(tx.fx.origAmount, tx.fx.origCurrency) + ' · ' + _bsE(tx.fx.settlementText) + '</div>';
+        }
+
+        var equivAmtHTML = '';
+        var equivBalHTML = '';
+        if (equiv.active) {
+            equivAmtHTML = '<div style="font-size:8px;color:#6b7280;font-weight:400;margin-top:1px">≈ ' + (isCr ? '+' : '-') + _bsF(tx.amount * equiv.rate, equiv.targetCurrency) + '</div>';
+            equivBalHTML = '<div style="font-size:8px;color:#6b7280;font-weight:400;margin-top:1px">≈ ' + _bsF(tx.balance * equiv.rate, equiv.targetCurrency) + '</div>';
         }
 
         rows += '<tr class="bs-neo-tx-row" ' + S + '="border-bottom:1px solid #f3f4f6;transition:background .1s">' +
@@ -316,8 +394,8 @@ function _bsPreviewNeobank() {
             '<span ' + S + '="font-size:14px">' + icon + '</span>' +
             '<div><div ' + S + '="font-size:10px;font-weight:600;color:#1f2937">' + _bsE(tx.desc) + '</div>' + fxLine + '</div>' +
             '</div></td>' +
-            '<td ' + S + '="padding:8px 12px;text-align:right;white-space:nowrap;font-size:11px;vertical-align:middle;' + amtColor + '">' + amtS + '</td>' +
-            '<td ' + S + '="padding:8px 12px;text-align:right;white-space:nowrap;font-size:10px;color:#4b5563;font-weight:500;vertical-align:middle"><span ' + S + '="background:#f3f4f6;padding:2px 7px;border-radius:4px">' + _bsF(tx.balance, _BS.accountCurrency) + '</span></td>' +
+            '<td ' + S + '="padding:8px 12px;text-align:right;white-space:nowrap;font-size:11px;vertical-align:middle;' + amtColor + '">' + amtS + equivAmtHTML + '</td>' +
+            '<td ' + S + '="padding:8px 12px;text-align:right;white-space:nowrap;font-size:10px;color:#4b5563;font-weight:500;vertical-align:middle"><span ' + S + '="background:#f3f4f6;padding:2px 7px;border-radius:4px">' + _bsF(tx.balance, _BS.accountCurrency) + '</span>' + equivBalHTML + '</td>' +
             '</tr>';
         idx++;
     });
@@ -336,15 +414,27 @@ function _bsPreviewNeobank() {
     P += '<div ' + S + '="text-align:right"><span ' + S + '="background:' + color + ';color:#fff;font-size:9px;font-weight:700;padding:3px 10px;border-radius:12px;letter-spacing:.5px;text-transform:uppercase">' + _bsE(_BS.accountCurrency) + ' Account</span><div ' + S + '="font-size:8px;color:#6b7280;margin-top:4px">' + _bsTerm('statementPeriod') + ': ' + _bsD(fromD) + ' – ' + _bsD(toD) + '</div></div>';
     P += '</div>';
 
+    if (equiv.active) {
+        P += '<div ' + S + '="margin-bottom:16px;padding:6px 12px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;font-size:9px;color:#0369a1;display:flex;align-items:center;justify-content:space-between">' +
+            '<span>💱 <strong>Dual-Currency Rate:</strong> 1 ' + _bsE(equiv.baseCurrency) + ' = ' + equiv.rate + ' ' + _bsE(equiv.targetCurrency) + ' (National Equivalent)</span>' +
+            '<span style="font-weight:600;font-size:8px;background:#e0f2fe;padding:2px 6px;border-radius:4px">' + _bsE(equiv.targetCurrency) + ' Reference</span>' +
+            '</div>';
+    }
+
     // Account Holder & Metadata Grid
     P += '<div ' + S + '="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-bottom:18px">' + pills + '</div>';
 
+    var opEq = equiv.active ? '<div style="font-size:8px;font-weight:500;color:#6b7280;margin-top:2px">≈ ' + _bsF(_BS.openingBalance * equiv.rate, equiv.targetCurrency) + '</div>' : '';
+    var crEq = equiv.active ? '<div style="font-size:8px;font-weight:500;color:#059669;margin-top:2px">≈ +' + _bsF(_BS.totalCredits * equiv.rate, equiv.targetCurrency) + '</div>' : '';
+    var dbEq = equiv.active ? '<div style="font-size:8px;font-weight:500;color:#dc2626;margin-top:2px">≈ -' + _bsF(_BS.totalDebits * equiv.rate, equiv.targetCurrency) + '</div>' : '';
+    var clEq = equiv.active ? '<div style="font-size:8px;font-weight:500;color:rgba(255,255,255,.8);margin-top:2px">≈ ' + _bsF(_BS.closingBalance * equiv.rate, equiv.targetCurrency) + '</div>' : '';
+
     // 4 Modern Pastel Metric Cards
     P += '<div ' + S + '="display:flex;gap:10px;margin-bottom:20px">';
-    P += '<div class="bs-neo-stat-card"><div ' + S + '="font-size:8px;font-weight:600;color:#6b7280;text-transform:uppercase">' + _bsTerm('openingBalance') + '</div><div ' + S + '="font-size:14px;font-weight:800;color:#111827;margin-top:3px">' + _bsF(_BS.openingBalance, _BS.accountCurrency) + '</div></div>';
-    P += '<div class="bs-neo-stat-card"><div ' + S + '="font-size:8px;font-weight:600;color:#059669;text-transform:uppercase">' + _bsTerm('credits') + '</div><div ' + S + '="font-size:14px;font-weight:800;color:#059669;margin-top:3px">' + _bsF(_BS.totalCredits, _BS.accountCurrency, { withPlus: true }) + '</div></div>';
-    P += '<div class="bs-neo-stat-card"><div ' + S + '="font-size:8px;font-weight:600;color:#dc2626;text-transform:uppercase">' + _bsTerm('debits') + '</div><div ' + S + '="font-size:14px;font-weight:800;color:#dc2626;margin-top:3px">-' + _bsF(_BS.totalDebits, _BS.accountCurrency) + '</div></div>';
-    P += '<div class="bs-neo-stat-card" ' + S + '="background:linear-gradient(135deg,' + color + ',#111827);color:#fff"><div ' + S + '="font-size:8px;font-weight:600;color:rgba(255,255,255,.8);text-transform:uppercase">' + _bsTerm('closingBalance') + '</div><div ' + S + '="font-size:15px;font-weight:900;color:#fff;margin-top:3px">' + _bsF(_BS.closingBalance, _BS.accountCurrency) + '</div></div>';
+    P += '<div class="bs-neo-stat-card"><div ' + S + '="font-size:8px;font-weight:600;color:#6b7280;text-transform:uppercase">' + _bsTerm('openingBalance') + '</div><div ' + S + '="font-size:14px;font-weight:800;color:#111827;margin-top:3px">' + _bsF(_BS.openingBalance, _BS.accountCurrency) + '</div>' + opEq + '</div>';
+    P += '<div class="bs-neo-stat-card"><div ' + S + '="font-size:8px;font-weight:600;color:#059669;text-transform:uppercase">' + _bsTerm('credits') + '</div><div ' + S + '="font-size:14px;font-weight:800;color:#059669;margin-top:3px">' + _bsF(_BS.totalCredits, _BS.accountCurrency, { withPlus: true }) + '</div>' + crEq + '</div>';
+    P += '<div class="bs-neo-stat-card"><div ' + S + '="font-size:8px;font-weight:600;color:#dc2626;text-transform:uppercase">' + _bsTerm('debits') + '</div><div ' + S + '="font-size:14px;font-weight:800;color:#dc2626;margin-top:3px">-' + _bsF(_BS.totalDebits, _BS.accountCurrency) + '</div>' + dbEq + '</div>';
+    P += '<div class="bs-neo-stat-card" ' + S + '="background:linear-gradient(135deg,' + color + ',#111827);color:#fff"><div ' + S + '="font-size:8px;font-weight:600;color:rgba(255,255,255,.8);text-transform:uppercase">' + _bsTerm('closingBalance') + '</div><div ' + S + '="font-size:15px;font-weight:900;color:#fff;margin-top:3px">' + _bsF(_BS.closingBalance, _BS.accountCurrency) + '</div>' + clEq + '</div>';
     P += '</div>';
 
     // Transactions Table
@@ -392,8 +482,8 @@ function _renderBankStatementGenerator() {
     var mh = ''; for (var k in mi) mh += '<button class="ck-mode-btn ' + (_CK.mode === k ? 'active' : '') + '" data-mode="' + k + '"><span class="ck-mode-icon">' + mi[k] + '</span><span class="ck-mode-label">' + ml[k] + '</span></button>';
 
     // Set default initial values
-    if (!_BS.dateFrom) { var df = new Date(); df.setDate(df.getDate() - 30); _BS.dateFrom = df.toISOString().slice(0, 10); }
     if (!_BS.dateTo) { _BS.dateTo = new Date().toISOString().slice(0, 10); }
+    if (!_BS.dateFrom) { var df = new Date(); df.setDate(df.getDate() - 29); _BS.dateFrom = df.toISOString().slice(0, 10); }
     if (!_BS.accountNumber) _BS.accountNumber = _bsR(10000000, 99999999).toString();
     if (!_BS.routingNumber) _BS.routingNumber = _bsR(100000, 999999).toString();
     if (!_BS.iban && (_BS.country === 'uk' || _BS.country === 'eu' || _BS.country === 'international')) {
@@ -458,19 +548,38 @@ function _renderBankStatementGenerator() {
                     '<option value="bilingual"' + (_BS.termMode === 'bilingual' ? ' selected' : '') + '>Bilingual (English / English)</option>';
     }
 
-    // Bank options for current country
-    var reg = _bsRegion();
+    // Bank options for current country (plus Custom Bank option)
     var bOpts = '';
     var banks = reg.banks || _BS_BANKS.japan;
     for (var bk in banks) {
         bOpts += '<option value="' + bk + '"' + (_BS.bank === bk ? ' selected' : '') + '>' + banks[bk].short + '</option>';
     }
+    bOpts += '<option value="custom"' + (_BS.bank === 'custom' ? ' selected' : '') + '>✏️ + Custom Bank / Ввести свой банк...</option>';
 
-    // Currencies options
+    // Currencies options & Dual-currency options
     var currencies = (typeof _BS_CORE !== 'undefined' && _BS_CORE.CURRENCIES) || { USD: { code: 'USD' }, EUR: { code: 'EUR' }, GBP: { code: 'GBP' }, JPY: { code: 'JPY' } };
     var curOpts = '';
+    var equivCur = _BS.equivalentCurrency || reg.defaultCurrency || 'JPY';
+    var equivCurOpts = '';
     for (var cc in currencies) {
         curOpts += '<option value="' + cc + '"' + (_BS.accountCurrency === cc ? ' selected' : '') + '>' + cc + ' (' + currencies[cc].symbol + ')</option>';
+        equivCurOpts += '<option value="' + cc + '"' + (equivCur === cc ? ' selected' : '') + '>' + cc + ' (' + currencies[cc].symbol + ')</option>';
+    }
+
+    // Custom Bank Box HTML if Custom Bank is chosen
+    var customBankHTML = '';
+    if (_BS.bank === 'custom') {
+        customBankHTML = '<div class="bs-custom-bank-box" style="margin-top:6px;margin-bottom:8px;padding:8px 10px;background:rgba(255,255,255,.03);border:1px dashed rgba(129,140,248,.35);border-radius:6px;display:flex;flex-direction:column;gap:6px">' +
+            '<div style="font-size:10px;font-weight:700;color:#a5b4fc;display:flex;align-items:center;gap:4px"><span>✏️</span> Custom Bank Details</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+            '<div class="bs-fg" style="flex:2;min-width:130px"><label class="bs-label">Custom Bank Name</label><input class="bs-input" id="bs-custom-bank-name" placeholder="e.g. Pacific Trust Bank" value="' + _bsE(_BS.customBankName) + '"></div>' +
+            '<div class="bs-fg" style="flex:2;min-width:130px"><label class="bs-label">Subtitle / Group</label><input class="bs-input" id="bs-custom-bank-sub" placeholder="e.g. Private Banking Corp." value="' + _bsE(_BS.customBankSub) + '"></div>' +
+            '</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+            '<div class="bs-fg" style="flex:2;min-width:130px"><label class="bs-label">Address</label><input class="bs-input" id="bs-custom-bank-addr" placeholder="e.g. 100 Financial Way, Tokyo" value="' + _bsE(_BS.customBankAddr) + '"></div>' +
+            '<div class="bs-fg" style="flex:1;min-width:90px"><label class="bs-label">Phone</label><input class="bs-input" id="bs-custom-bank-phone" placeholder="e.g. +81 3 5555 0199" value="' + _bsE(_BS.customBankPhone) + '"></div>' +
+            '<div class="bs-fg" style="flex:1;min-width:90px"><label class="bs-label">Website</label><input class="bs-input" id="bs-custom-bank-web" placeholder="e.g. pacifictrust.jp" value="' + _bsE(_BS.customBankWeb) + '"></div>' +
+            '</div></div>';
     }
 
     // Date formats options
@@ -521,6 +630,16 @@ function _renderBankStatementGenerator() {
         '<div class="bs-fg" style="flex:1;min-width:170px"><label class="bs-label">Bank Institution</label><select class="bs-select" id="bs-bank">' + bOpts + '</select></div>' +
         '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:110px"><label class="bs-label">Currency</label><select class="bs-select" id="bs-currency">' + curOpts + '</select></div>' +
         '</div>' +
+        customBankHTML +
+
+        '<div class="bs-form-row" style="align-items:center;background:rgba(255,255,255,.02);padding:6px 10px;border-radius:4px;border:1px solid rgba(255,255,255,.06);margin-bottom:8px">' +
+        '<label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#38bdf8;cursor:pointer;white-space:nowrap;margin-right:12px">' +
+        '<input type="checkbox" id="bs-show-equiv" ' + (_BS.showEquivalent ? 'checked' : '') + '> 💱 Dual Currency Equivalent' +
+        '</label>' +
+        '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:130px;margin-bottom:0">' +
+        '<label class="bs-label" style="font-size:9px">National Equiv. Currency</label>' +
+        '<select class="bs-select" id="bs-equiv-currency" style="height:26px;font-size:11px">' + equivCurOpts + '</select>' +
+        '</div></div>' +
 
         '<div class="bs-form-row">' +
         '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:140px"><label class="bs-label">Term Display (Language)</label><select class="bs-select" id="bs-termmode">' + termOpts + '</select></div>' +
@@ -605,10 +724,24 @@ function _renderBankStatementGenerator() {
         '</select></div>' +
         '</div>' +
 
+        // Quick Period Presets Row
+        '<div class="bs-form-row" style="margin-bottom:6px;align-items:center;justify-content:space-between">' +
+        '<label class="bs-label" style="margin-bottom:0">Period Presets</label>' +
+        '<div style="display:flex;gap:4px">' +
+        '<button type="button" class="bs-period-chip" data-period="1d" title="Statement for today / 1 day">⚡ 1 Day</button>' +
+        '<button type="button" class="bs-period-chip" data-period="3d" title="Statement for last 3 days">⚡ 3 Days</button>' +
+        '<button type="button" class="bs-period-chip" data-period="7d" title="Statement for last 7 days">⚡ 1 Week</button>' +
+        '<button type="button" class="bs-period-chip" data-period="30d" title="Statement for last 30 days">⚡ 1 Month</button>' +
+        '</div></div>' +
+
         '<div class="bs-form-row">' +
-        '<div class="bs-fg" style="flex:1;min-width:110px"><label class="bs-label">Opening Balance</label><input type="number" class="bs-input" id="bs-openbal" placeholder="Auto" value="' + (_BS.openingBalance || '') + '"></div>' +
-        '<div class="bs-fg" style="flex:1;min-width:110px"><label class="bs-label">Date From</label><input type="date" class="bs-input" id="bs-from" value="' + _BS.dateFrom + '"></div>' +
-        '<div class="bs-fg" style="flex:1;min-width:110px"><label class="bs-label">Date To</label><input type="date" class="bs-input" id="bs-to" value="' + _BS.dateTo + '"></div>' +
+        '<div class="bs-fg" style="flex:1;min-width:95px"><label class="bs-label">Opening Bal.</label><input type="number" class="bs-input" id="bs-openbal" placeholder="Auto" value="' + (_BS.openingBalance || '') + '"></div>' +
+        '<div class="bs-fg" style="flex:1;min-width:105px"><label class="bs-label">Date From</label><input type="date" class="bs-input" id="bs-from" value="' + _BS.dateFrom + '"></div>' +
+        '<div class="bs-fg" style="flex:1;min-width:105px"><label class="bs-label">Date To</label><input type="date" class="bs-input" id="bs-to" value="' + _BS.dateTo + '"></div>' +
+        '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:130px"><label class="bs-label">Date Order</label><select class="bs-select" id="bs-sort-order">' +
+        '<option value="desc"' + (_BS.sortOrder === 'desc' ? ' selected' : '') + '>⬇️ Newest First (Сверху свежие)</option>' +
+        '<option value="asc"' + (_BS.sortOrder === 'asc' ? ' selected' : '') + '>⬆️ Oldest First (Сверху старые)</option>' +
+        '</select></div>' +
         '</div>' +
 
         // Section 4: Action Buttons (GENERATE, DOWNLOAD PDF, DOWNLOAD PNG)
@@ -678,6 +811,7 @@ function _bsBind() {
         _BS.country = cid.toLowerCase();
         var reg = _bsRegion();
         _BS.accountCurrency = reg.defaultCurrency || 'USD';
+        _BS.equivalentCurrency = reg.defaultCurrency || 'USD';
         _BS.dateFormat = reg.defaultDateFormat || 'DD MMM YYYY';
         var firstBankKey = Object.keys(reg.banks || {})[0];
         _BS.bank = firstBankKey;
@@ -706,20 +840,70 @@ function _bsBind() {
         });
     }
 
-    // Bank selector
+    // Bank selector (including Custom Bank)
     var bs = document.getElementById('bs-bank');
     if (bs) bs.addEventListener('change', function () {
         _BS.bank = this.value;
-        var b = _bsB();
-        if (b && b.color) _BS.brandColor = b.color;
+        if (_BS.bank === 'custom') {
+            if (!_BS.customBankName) _BS.customBankName = 'Custom Bank';
+        } else {
+            var b = _bsB();
+            if (b && b.color) _BS.brandColor = b.color;
+        }
         _BS.generated = false;
         _renderBankStatementGenerator();
+    });
+
+    // Custom Bank Inputs
+    var cName = document.getElementById('bs-custom-bank-name');
+    if (cName) cName.addEventListener('input', function () {
+        _BS.customBankName = this.value;
+        if (_BS.generated) _renderBankStatementGenerator();
+    });
+    var cSub = document.getElementById('bs-custom-bank-sub');
+    if (cSub) cSub.addEventListener('input', function () {
+        _BS.customBankSub = this.value;
+        if (_BS.generated) _renderBankStatementGenerator();
+    });
+    var cAddr = document.getElementById('bs-custom-bank-addr');
+    if (cAddr) cAddr.addEventListener('input', function () {
+        _BS.customBankAddr = this.value;
+        if (_BS.generated) _renderBankStatementGenerator();
+    });
+    var cPhone = document.getElementById('bs-custom-bank-phone');
+    if (cPhone) cPhone.addEventListener('input', function () {
+        _BS.customBankPhone = this.value;
+        if (_BS.generated) _renderBankStatementGenerator();
+    });
+    var cWeb = document.getElementById('bs-custom-bank-web');
+    if (cWeb) cWeb.addEventListener('input', function () {
+        _BS.customBankWeb = this.value;
+        if (_BS.generated) _renderBankStatementGenerator();
     });
 
     // Currency selector
     var curEl = document.getElementById('bs-currency');
     if (curEl) curEl.addEventListener('change', function () {
         _BS.accountCurrency = this.value;
+        var reg = _bsRegion();
+        // If chosen currency differs from national currency, auto-enable equivalent!
+        if (reg.defaultCurrency && this.value !== reg.defaultCurrency) {
+            _BS.showEquivalent = true;
+            _BS.equivalentCurrency = reg.defaultCurrency;
+        }
+        if (_BS.generated) _renderBankStatementGenerator();
+    });
+
+    // Dual Currency Equivalent Toggle & Selector
+    var eqChk = document.getElementById('bs-show-equiv');
+    if (eqChk) eqChk.addEventListener('change', function () {
+        _BS.showEquivalent = this.checked;
+        if (_BS.generated) _renderBankStatementGenerator();
+    });
+
+    var eqCur = document.getElementById('bs-equiv-currency');
+    if (eqCur) eqCur.addEventListener('change', function () {
+        _BS.equivalentCurrency = this.value;
         if (_BS.generated) _renderBankStatementGenerator();
     });
 
@@ -744,209 +928,194 @@ function _bsBind() {
         if (_BS.generated) _renderBankStatementGenerator();
     });
 
-    // Scenario preset selector
-    var scEl = document.getElementById('bs-scenario');
-    if (scEl) scEl.addEventListener('change', function () {
-        _BS.scenario = this.value;
-    });
-
-    // Traveler mode toggle
-    var tvEl = document.getElementById('bs-traveler-mode');
-    if (tvEl) tvEl.addEventListener('change', function () {
-        _BS.travelerMode = this.checked;
-    });
-
-    // FX settlement mode
-    var fxEl = document.getElementById('bs-fxmode');
-    if (fxEl) fxEl.addEventListener('change', function () {
-        _BS.fxSettlementMode = this.value;
-    });
-
-    // POS Truncation
-    var trEl = document.getElementById('bs-trunc');
-    if (trEl) trEl.addEventListener('change', function () {
-        _BS.truncationLength = Number(this.value) || 0;
-    });
-
-    // Brand color picker & palette dots
-    var colInput = document.getElementById('bs-brand-color');
-    if (colInput) colInput.addEventListener('input', function () {
+    // Brand color picker & preset dots
+    var cp = document.getElementById('bs-brand-color');
+    if (cp) cp.addEventListener('input', function () {
         _BS.brandColor = this.value;
         if (_BS.generated) _renderBankStatementGenerator();
     });
-    area.querySelectorAll('.bs-color-preset').forEach(function (dot) {
-        dot.addEventListener('click', function () {
-            _BS.brandColor = dot.dataset.color;
-            if (colInput) colInput.value = dot.dataset.color;
+
+    area.querySelectorAll('.bs-color-preset').forEach(function (d) {
+        d.addEventListener('click', function () {
+            _BS.brandColor = d.dataset.color;
             if (_BS.generated) _renderBankStatementGenerator();
+            else {
+                var cIn = document.getElementById('bs-brand-color');
+                if (cIn) cIn.value = _BS.brandColor;
+            }
         });
     });
 
-    // Custom Logo File Upload
+    // Logo file uploader
     var li = document.getElementById('bs-logo-input');
     if (li) li.addEventListener('change', function (e) {
-        var f = e.target.files[0];
-        if (!f) return;
-        var r = new FileReader();
-        r.onload = function (ev) {
-            _BS.logoImage = ev.target.result;
-            _renderBankStatementGenerator();
-            toast('Logo loaded ✓', 'success');
-        };
-        r.readAsDataURL(f);
+        var file = e.target.files && e.target.files[0];
+        if (file) {
+            var reader = new FileReader();
+            reader.onload = function (evt) {
+                _BS.logoImage = evt.target.result;
+                _renderBankStatementGenerator();
+            };
+            reader.readAsDataURL(file);
+        }
     });
 
-    // Profile Autofill Button
-    var afBtn = document.getElementById('bs-autofill');
-    if (afBtn) afBtn.addEventListener('click', function () {
-        var filled = false;
-        // 1. Try finding first card from main STATE.cards
-        if (typeof STATE !== 'undefined' && STATE.cards && STATE.cards.length > 0) {
-            var c = STATE.cards[0];
-            if (c.name || c.surname) _BS.holderName = [c.name, c.surname].filter(Boolean).join(' ');
-            if (c.cc) _BS.cardNumber = c.cc;
-            if (c.bank) {
-                // Try matching bank in current region
-                var reg = _bsRegion();
-                for (var bkKey in reg.banks) {
-                    if (reg.banks[bkKey].name.toLowerCase().includes(c.bank.toLowerCase()) || c.bank.toLowerCase().includes(reg.banks[bkKey].short.toLowerCase())) {
-                        _BS.bank = bkKey;
-                        _BS.brandColor = reg.banks[bkKey].color;
-                        break;
+    // Text inputs 2-way binding
+    function b2(id, key) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('input', function () {
+            _BS[key] = this.value;
+            if (_BS.generated) {
+                // Live preview update
+                var wrap = area.querySelector('.bs-preview-col');
+                if (wrap) {
+                    var oldP = wrap.querySelector('#bs-page');
+                    if (oldP) {
+                        var temp = document.createElement('div');
+                        temp.innerHTML = _bsPreview();
+                        var newP = temp.querySelector('#bs-page');
+                        if (newP) oldP.parentNode.replaceChild(newP, oldP);
                     }
                 }
             }
-            if (c.billing) {
-                var parts = c.billing.split(',').map(function (s) { return s.trim(); });
-                if (parts.length >= 1) _BS.address1 = parts[0];
-                if (parts.length >= 2) _BS.city = parts[1];
-                if (parts.length >= 3) _BS.state = parts[2];
-            }
-            filled = true;
-        }
-        // 2. Try _CK.generator fields if empty
-        if (_CK.generator && _CK.generator.name) {
-            _BS.holderName = _CK.generator.name;
-            if (_CK.generator.streetAddress) _BS.address1 = _CK.generator.streetAddress;
-            if (_CK.generator.city) _BS.city = _CK.generator.city;
-            if (_CK.generator.postalCode) _BS.zip = _CK.generator.postalCode;
-            filled = true;
-        }
-        _renderBankStatementGenerator();
-        toast(filled ? 'Profile autofilled from card data ✓' : 'Profile refreshed', 'success');
-    });
-
-    // Save input fields on change
-    var flds = {
-        'bs-name': 'holderName',
-        'bs-card': 'cardNumber',
-        'bs-acct': 'accountNumber',
-        'bs-routing': 'routingNumber',
-        'bs-iban': 'iban',
-        'bs-bic': 'bic',
-        'bs-addr1': 'address1',
-        'bs-addr2': 'address2',
-        'bs-city': 'city',
-        'bs-state': 'state',
-        'bs-zip': 'zip',
-        'bs-from': 'dateFrom',
-        'bs-to': 'dateTo',
-        'bs-actype': 'accountType',
-        'bs-opened': 'dateOpened',
-        'bs-openbal': 'openingBalance'
-    };
-    for (var id in flds) {
-        (function (i, k) {
-            var el = document.getElementById(i);
-            if (el) el.addEventListener('input', function () {
-                _BS[k] = this.value;
-            });
-        })(id, flds[id]);
+        });
     }
 
-    // Generate Button
-    var gb = document.getElementById('bs-generate');
-    if (gb) gb.addEventListener('click', function () {
-        for (var i in flds) {
-            var el = document.getElementById(i);
-            if (el) _BS[flds[i]] = el.value;
+    b2('bs-name', 'holderName');
+    b2('bs-card', 'cardNumber');
+    b2('bs-actype', 'accountType');
+    b2('bs-opened', 'dateOpened');
+    b2('bs-routing', 'routingNumber');
+    b2('bs-acct', 'accountNumber');
+    b2('bs-iban', 'iban');
+    b2('bs-bic', 'bic');
+    b2('bs-addr1', 'address1');
+    b2('bs-addr2', 'address2');
+    b2('bs-city', 'city');
+    b2('bs-state', 'state');
+    b2('bs-zip', 'zip');
+
+    // Scenario & Traveler
+    var scEl = document.getElementById('bs-scenario');
+    if (scEl) scEl.addEventListener('change', function () { _BS.scenario = this.value; });
+
+    var tvEl = document.getElementById('bs-traveler-mode');
+    if (tvEl) tvEl.addEventListener('change', function () { _BS.travelerMode = this.checked; });
+
+    var fxEl = document.getElementById('bs-fxmode');
+    if (fxEl) fxEl.addEventListener('change', function () { _BS.fxSettlementMode = this.value; });
+
+    var trEl = document.getElementById('bs-trunc');
+    if (trEl) trEl.addEventListener('change', function () { _BS.truncationLength = Number(this.value) || 0; });
+
+    var obEl = document.getElementById('bs-openbal');
+    if (obEl) obEl.addEventListener('input', function () { _BS.openingBalance = Number(this.value) || 0; });
+
+    var fEl = document.getElementById('bs-from');
+    if (fEl) fEl.addEventListener('change', function () { _BS.dateFrom = this.value; });
+
+    var tEl = document.getElementById('bs-to');
+    if (tEl) tEl.addEventListener('change', function () { _BS.dateTo = this.value; });
+
+    // Date Sort Order Selector
+    var soEl = document.getElementById('bs-sort-order');
+    if (soEl) soEl.addEventListener('change', function () {
+        _BS.sortOrder = this.value;
+        if (_BS.generated && _BS.transactions && _BS.transactions.length > 0) {
+            if (_BS.sortOrder === 'desc') {
+                _BS.transactions.sort(function (a, b) { return new Date(b.date) - new Date(a.date); });
+            } else {
+                _BS.transactions.sort(function (a, b) { return new Date(a.date) - new Date(b.date); });
+            }
+            _renderBankStatementGenerator();
         }
+    });
+
+    // Quick Date Period Chips (1 Day, 3 Days, 7 Days, 30 Days)
+    area.querySelectorAll('.bs-period-chip').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var p = btn.dataset.period;
+            var now = new Date();
+            _BS.dateTo = now.toISOString().slice(0, 10);
+            var fromD = new Date(now);
+            if (p === '1d') {
+                _BS.dateFrom = _BS.dateTo;
+            } else if (p === '3d') {
+                fromD.setDate(now.getDate() - 2);
+                _BS.dateFrom = fromD.toISOString().slice(0, 10);
+            } else if (p === '7d') {
+                fromD.setDate(now.getDate() - 6);
+                _BS.dateFrom = fromD.toISOString().slice(0, 10);
+            } else if (p === '30d') {
+                fromD.setDate(now.getDate() - 29);
+                _BS.dateFrom = fromD.toISOString().slice(0, 10);
+            }
+            _bsGen();
+            _renderBankStatementGenerator();
+        });
+    });
+
+    // Autofill from active card
+    var afBtn = document.getElementById('bs-autofill');
+    if (afBtn) afBtn.addEventListener('click', function () {
+        if (typeof _CARDS !== 'undefined' && _CARDS.length > 0) {
+            var c = _CARDS[0];
+            if (c.card_holder) _BS.holderName = c.card_holder;
+            if (c.card_number) _BS.cardNumber = c.card_number;
+            if (c.address) _BS.address1 = c.address;
+            if (c.city) _BS.city = c.city;
+            if (c.state) _BS.state = c.state;
+            if (c.zip) _BS.zip = c.zip;
+            _renderBankStatementGenerator();
+        }
+    });
+
+    // Generate Statement button
+    var genBtn = document.getElementById('bs-generate');
+    if (genBtn) genBtn.addEventListener('click', function () {
         _bsGen();
         _renderBankStatementGenerator();
-        toast(_BS.transactions.length + ' transactions generated ✓', 'success');
     });
 
-    // PNG Download (html2canvas)
-    var dlPng = document.getElementById('bs-dl-png');
-    if (dlPng) dlPng.addEventListener('click', function () {
-        var pg = document.getElementById('bs-page');
-        if (!pg || typeof html2canvas === 'undefined') { toast('html2canvas unavailable', 'error'); return; }
-        toast('Rendering high-resolution PNG...', 'info');
-        html2canvas(pg, { scale: 2, useCORS: true, backgroundColor: '#ffffff' }).then(function (canvas) {
-            var a = document.createElement('a');
-            var cleanName = _BS.holderName.replace(/\s+/g, '_') || 'Statement';
-            a.download = 'BankStatement_' + cleanName + '_' + _BS.accountCurrency + '.png';
-            a.href = canvas.toDataURL('image/png');
-            a.click();
-            toast('PNG downloaded ✓', 'success');
-        }).catch(function (e) {
-            toast('Error rendering PNG: ' + e.message, 'error');
-        });
-    });
-
-    // PDF Download (jsPDF + html2canvas)
-    var dlPdf = document.getElementById('bs-dl-pdf');
-    if (dlPdf) dlPdf.addEventListener('click', function () {
-        var pg = document.getElementById('bs-page');
-        if (!pg || typeof html2canvas === 'undefined' || typeof jspdf === 'undefined') {
-            toast('PDF generator libraries unavailable', 'error');
-            return;
+    // Download PDF handlers
+    function dlPdf() {
+        var page = document.getElementById('bs-page');
+        if (!page) return;
+        var bank = _bsB();
+        var opt = {
+            margin: 0,
+            filename: (_BS.holderName.replace(/\s+/g, '_') || 'Statement') + '_' + (bank.short || 'Bank') + '.pdf',
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, letterRendering: true },
+            jsPDF: { unit: 'mm', format: _BS.pdfPageSize === 'letter' ? 'letter' : 'a4', orientation: 'portrait' }
+        };
+        if (typeof html2pdf !== 'undefined') {
+            html2pdf().set(opt).from(page).save();
+        } else {
+            window.print();
         }
-        toast('Generating vector-grade PDF document...', 'info');
+    }
 
-        var pageSize = _BS.pdfPageSize || 'a4';
-        html2canvas(pg, { scale: 2.5, useCORS: true, backgroundColor: '#ffffff' }).then(function (canvas) {
-            var imgData = canvas.toDataURL('image/jpeg', 0.98);
-            var pdf = new jspdf.jsPDF({
-                orientation: 'portrait',
-                unit: 'mm',
-                format: pageSize
-            });
+    var dlPdfBtn = document.getElementById('bs-dl-pdf');
+    if (dlPdfBtn) dlPdfBtn.addEventListener('click', dlPdf);
+    var hPdfBtn = document.getElementById('bs-header-dl-pdf');
+    if (hPdfBtn) hPdfBtn.addEventListener('click', dlPdf);
 
-            // Set PDF metadata
+    // Download PNG handlers
+    function dlPng() {
+        var page = document.getElementById('bs-page');
+        if (!page || typeof html2canvas === 'undefined') return;
+        html2canvas(page, { scale: 2, useCORS: true }).then(function (canvas) {
+            var link = document.createElement('a');
             var bank = _bsB();
-            var docTitle = 'Bank Statement - ' + _BS.holderName + ' (' + _BS.accountCurrency + ')';
-            pdf.setProperties({
-                title: docTitle,
-                subject: 'Official Bank Account Statement',
-                author: bank.name || 'Issuing Financial Institution',
-                keywords: 'bank statement, finance, proof of address, transactions',
-                creator: 'Universal Bank Statement Generator'
-            });
-
-            var pW = pdf.internal.pageSize.getWidth();
-            var pH = pdf.internal.pageSize.getHeight();
-            var imgW = pW - 10; // 5mm margin on each side
-            var imgH = (canvas.height * imgW) / canvas.width;
-
-            if (imgH <= pH - 10) {
-                var yOff = Math.max(5, (pH - imgH) / 2);
-                pdf.addImage(imgData, 'JPEG', 5, yOff, imgW, imgH);
-            } else {
-                pdf.addImage(imgData, 'JPEG', 5, 5, imgW, pH - 10);
-            }
-
-            var cleanName = _BS.holderName.replace(/\s+/g, '_') || 'Statement';
-            pdf.save('BankStatement_' + cleanName + '_' + _BS.accountCurrency + '.pdf');
-            toast('PDF statement downloaded ✓', 'success');
-        }).catch(function (e) {
-            toast('PDF Generation error: ' + e.message, 'error');
+            link.download = (_BS.holderName.replace(/\s+/g, '_') || 'Statement') + '_' + (bank.short || 'Bank') + '.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
         });
-    });
+    }
 
-    // Preview Header Quick Actions
-    var hPdf = document.getElementById('bs-header-dl-pdf');
-    if (hPdf && dlPdf) hPdf.addEventListener('click', function () { dlPdf.click(); });
-    var hPng = document.getElementById('bs-header-dl-png');
-    if (hPng && dlPng) hPng.addEventListener('click', function () { dlPng.click(); });
+    var dlPngBtn = document.getElementById('bs-dl-png');
+    if (dlPngBtn) dlPngBtn.addEventListener('click', dlPng);
+    var hPngBtn = document.getElementById('bs-header-dl-png');
+    if (hPngBtn) hPngBtn.addEventListener('click', dlPng);
 }

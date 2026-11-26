@@ -1324,7 +1324,8 @@
 
         const dFrom = config.dateFrom ? new Date(config.dateFrom) : new Date(Date.now() - 30 * 86400000);
         const dTo = config.dateTo ? new Date(config.dateTo) : new Date();
-        const diffDays = Math.max(7, Math.min(60, Math.ceil((dTo - dFrom) / 86400000)));
+        const diffMs = Math.max(0, dTo.getTime() - dFrom.getTime());
+        const diffDays = Math.max(1, Math.min(60, Math.floor(diffMs / 86400000) + 1));
 
         const openBal = typeof config.openingBalance === 'number' && !isNaN(config.openingBalance)
             ? config.openingBalance
@@ -1335,6 +1336,7 @@
         const fxMarkup = typeof config.fxMarkupPercent === 'number' ? config.fxMarkupPercent : 1.5;
         const fxMode = config.fxSettlementMode || 'markup';
         const truncLen = Number(config.truncationLength) || 0;
+        const sortOrder = config.sortOrder || 'asc'; // 'desc' = newest first (today on top), 'asc' = oldest first
 
         // Choose merchant pools
         let pool = [];
@@ -1352,8 +1354,11 @@
 
         const transactions = [];
 
-        // 1. Add 1-2 Salary / Income credits
-        const salaryCount = diffDays >= 28 ? 2 : 1;
+        // 1. Add Salary / Income credits
+        let salaryCount = 0;
+        if (diffDays >= 25) salaryCount = 2;
+        else if (diffDays >= 7) salaryCount = 1;
+
         for (let i = 0; i < salaryCount; i++) {
             const dayOffset = Math.floor((diffDays / (salaryCount + 1)) * (i + 1));
             const txDate = new Date(dFrom.getTime() + dayOffset * 86400000);
@@ -1372,25 +1377,53 @@
             });
         }
 
-        // 2. Add Interest Credit near end of period
-        const intDate = new Date(dTo.getTime() - 2 * 86400000);
-        const intScale = (baseCurrency === 'JPY' || baseCurrency === 'KRW') ? 140 : 1;
-        const intAmt = Math.round((6.5 + Math.random() * 25) * intScale * 100) / 100;
-        transactions.push({
-            date: intDate,
-            desc: truncateDescriptor('INTEREST PAYMENT EARNED', truncLen),
-            card: card4,
-            amount: intAmt,
-            type: 'credit',
-            category: 'interest',
-            fx: null
-        });
+        // For short periods (1-6 days), add 1 transfer credit if salaryCount is 0
+        if (salaryCount === 0) {
+            const incMerchant = MERCHANT_POOLS.income[3] || MERCHANT_POOLS.income[0];
+            const scale = (baseCurrency === 'JPY' || baseCurrency === 'KRW') ? 140 : 1;
+            const amt = Math.round((140 + Math.random() * 480) * scale * 100) / 100;
+            const txDate = new Date(dFrom.getTime() + (diffMs > 0 ? Math.random() * diffMs : 0));
+            transactions.push({
+                date: txDate,
+                desc: truncateDescriptor(incMerchant.desc, truncLen),
+                card: card4,
+                amount: amt,
+                type: 'credit',
+                category: 'income',
+                fx: null
+            });
+        }
+
+        // 2. Add Interest Credit if period >= 14 days
+        if (diffDays >= 14) {
+            const intDate = new Date(dTo.getTime() - 2 * 86400000);
+            const intScale = (baseCurrency === 'JPY' || baseCurrency === 'KRW') ? 140 : 1;
+            const intAmt = Math.round((6.5 + Math.random() * 25) * intScale * 100) / 100;
+            transactions.push({
+                date: intDate,
+                desc: truncateDescriptor('INTEREST PAYMENT EARNED', truncLen),
+                card: card4,
+                amount: intAmt,
+                type: 'credit',
+                category: 'interest',
+                fx: null
+            });
+        }
 
         // 3. Generate daily debits
-        const numDebits = Math.max(10, Math.min(45, Math.floor(diffDays * 0.95)));
+        let numDebits;
+        if (diffDays === 1) {
+            numDebits = 3;
+        } else if (diffDays <= 3) {
+            numDebits = Math.max(4, diffDays * 2);
+        } else if (diffDays <= 7) {
+            numDebits = Math.max(7, diffDays * 2);
+        } else {
+            numDebits = Math.max(10, Math.min(45, Math.floor(diffDays * 0.95)));
+        }
+
         for (let j = 0; j < numDebits; j++) {
-            const randomDay = Math.floor(Math.random() * diffDays);
-            const txDate = new Date(dFrom.getTime() + randomDay * 86400000);
+            const txDate = new Date(dFrom.getTime() + (diffMs > 0 ? Math.random() * diffMs : 0));
             const m = pool[Math.floor(Math.random() * pool.length)];
 
             const scale = (baseCurrency === 'JPY' || baseCurrency === 'KRW') ? 140 : 1;
@@ -1433,7 +1466,7 @@
             });
         }
 
-        // Sort chronologically
+        // Sort chronologically for running balance calculation
         transactions.sort((a, b) => a.date - b.date);
 
         // 4. Calculate exact running balance and totals
@@ -1454,6 +1487,11 @@
 
         // Exact balance invariant
         const closingBal = Math.round(running * 100) / 100;
+
+        // Apply sort order if requested ('desc' for newest first / today on top)
+        if (sortOrder === 'desc') {
+            transactions.sort((a, b) => b.date - a.date);
+        }
 
         return {
             openingBalance: Math.round(openBal * 100) / 100,
