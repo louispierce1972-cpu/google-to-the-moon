@@ -1310,6 +1310,27 @@
             { desc: 'AUTOMATIC SALARY CREDIT', cat: 'salary', min: 2500, max: 6200 },
             { desc: 'INTEREST PAYMENT EARNED', cat: 'interest', min: 4.5, max: 65 },
             { desc: 'TRANSFER CREDIT ONLINE REF', cat: 'transfer', min: 150, max: 1800 }
+        ],
+        japan: [
+            { desc: 'セブン-イレブン / SEVEN-ELEVEN JAPAN', cat: 'grocery', min: 450, max: 2850 },
+            { desc: 'ファミリーマート / FAMILYMART', cat: 'grocery', min: 380, max: 2200 },
+            { desc: 'ローソン / LAWSON STATION', cat: 'grocery', min: 420, max: 2400 },
+            { desc: 'イオンモール / AEON RETAIL', cat: 'grocery', min: 2800, max: 14500 },
+            { desc: 'アマゾンジャパン / AMAZON.CO.JP', cat: 'shop', min: 1850, max: 19800 },
+            { desc: 'スターバックス / STARBUCKS COFFEE JAPAN', cat: 'coffee', min: 580, max: 1950 },
+            { desc: 'マクドナルド / MCDONALD\'S JAPAN', cat: 'restaurant', min: 720, max: 2400 },
+            { desc: 'エネオス / ENEOS SS', cat: 'gas', min: 4500, max: 9800 },
+            { desc: 'ユニクロ / UNIQLO JAPAN', cat: 'shop', min: 2990, max: 12900 },
+            { desc: 'ヨドバシカメラ / YODOBASHI CAMERA', cat: 'shop', min: 3400, max: 28000 },
+            { desc: '東京電力エナジーパートナー / TEPCO', cat: 'utility', min: 6800, max: 18500 },
+            { desc: 'マツモトキヨシ / MATSUMOTO KIYOSHI', cat: 'health', min: 1200, max: 6800 },
+            { desc: 'ニトリ / NITORI FURNITURE', cat: 'shop', min: 3500, max: 18000 }
+        ],
+        japan_income: [
+            { desc: '給与振込 / SALARY DEPOSIT', cat: 'salary', min: 280000, max: 580000 },
+            { desc: '賞与振込 / BONUS DEPOSIT', cat: 'salary', min: 350000, max: 720000 },
+            { desc: '利息 / INTEREST PAYMENT', cat: 'interest', min: 85, max: 540 },
+            { desc: '振込入金 / TRANSFER CREDIT', cat: 'transfer', min: 25000, max: 120000 }
         ]
     };
 
@@ -1328,11 +1349,19 @@
         return { y: fb.getFullYear(), m: fb.getMonth(), d: fb.getDate() };
     }
 
+    function cleanCardLast4(num) {
+        if (!num) return '1016';
+        const digits = String(num).replace(/\D/g, '');
+        if (digits.length >= 4) return digits.slice(-4);
+        const clean = String(num).trim().replace(/\s/g, '');
+        return clean.slice(-4) || '1016';
+    }
+
     function generateStatementTransactions(config) {
-        const country = config.country || 'us';
+        const country = (config.country || 'japan').toLowerCase();
         const reg = getRegion(country);
-        const baseCurrency = config.accountCurrency || reg.defaultCurrency || 'USD';
-        const card4 = config.cardNumber ? String(config.cardNumber).replace(/\s/g, '').slice(-4) : '1016';
+        const baseCurrency = config.accountCurrency || reg.defaultCurrency || 'JPY';
+        const card4 = cleanCardLast4(config.cardNumber);
 
         // Parse calendar dates
         const startParts = parseYMD(config.dateFrom, new Date(Date.now() - 30 * 86400000));
@@ -1342,9 +1371,10 @@
         const endCal = new Date(endParts.y, endParts.m, endParts.d);
         const daySpan = Math.max(1, Math.round((endCal.getTime() - startCal.getTime()) / 86400000) + 1);
 
-        const openBal = typeof config.openingBalance === 'number' && !isNaN(config.openingBalance)
+        const isYen = (baseCurrency === 'JPY');
+        const openBal = (typeof config.openingBalance === 'number' && !isNaN(config.openingBalance) && config.openingBalance > 0)
             ? config.openingBalance
-            : (baseCurrency === 'JPY' || baseCurrency === 'KRW' ? 450000 : 4250.00);
+            : (isYen || baseCurrency === 'KRW' ? 485000 : 4500.00);
 
         const scenario = config.scenario || 'everyday';
         const isTraveler = Boolean(config.travelerMode);
@@ -1353,9 +1383,13 @@
         const truncLen = Number(config.truncationLength) || 0;
         const sortOrder = config.sortOrder || 'asc'; // 'desc' = newest first (today on top), 'asc' = oldest first
 
-        // Choose merchant pools
+        // Choose merchant pools matching selected country & currency
         let pool = [];
-        if (scenario === 'mixed') {
+        let incomePool = MERCHANT_POOLS.income;
+        if (country === 'japan' || country === 'jp' || isYen) {
+            pool = MERCHANT_POOLS.japan;
+            incomePool = MERCHANT_POOLS.japan_income;
+        } else if (scenario === 'mixed') {
             pool = [].concat(MERCHANT_POOLS.everyday, MERCHANT_POOLS.subscriptions, MERCHANT_POOLS.business);
         } else if (MERCHANT_POOLS[scenario]) {
             pool = MERCHANT_POOLS[scenario];
@@ -1377,9 +1411,10 @@
         for (let i = 0; i < salaryCount; i++) {
             const dayOffset = Math.floor((daySpan / (salaryCount + 1)) * (i + 1));
             const txDate = new Date(startParts.y, startParts.m, startParts.d + dayOffset, 9, 30);
-            const incMerchant = MERCHANT_POOLS.income[i % MERCHANT_POOLS.income.length];
-            const scale = (baseCurrency === 'JPY' || baseCurrency === 'KRW') ? 140 : 1;
-            const amt = Math.round((incMerchant.min + Math.random() * (incMerchant.max - incMerchant.min)) * scale * 100) / 100;
+            const incMerchant = incomePool[i % incomePool.length];
+            let amt = (incMerchant.min + Math.random() * (incMerchant.max - incMerchant.min));
+            if (!isYen && baseCurrency === 'KRW') amt *= 140;
+            amt = isYen ? Math.round(amt) : Math.round(amt * 100) / 100;
 
             transactions.push({
                 date: txDate,
@@ -1394,9 +1429,9 @@
 
         // For short periods (1-6 days), add 1 transfer credit if salaryCount is 0
         if (salaryCount === 0) {
-            const incMerchant = MERCHANT_POOLS.income[3] || MERCHANT_POOLS.income[0];
-            const scale = (baseCurrency === 'JPY' || baseCurrency === 'KRW') ? 140 : 1;
-            const amt = Math.round((140 + Math.random() * 480) * scale * 100) / 100;
+            const incMerchant = incomePool[incomePool.length - 1] || incomePool[0];
+            let amt = (incMerchant.min + Math.random() * (incMerchant.max - incMerchant.min));
+            amt = isYen ? Math.round(amt * 0.5) : Math.round((140 + Math.random() * 480) * 100) / 100;
             const txDate = new Date(startParts.y, startParts.m, startParts.d, 10, 15);
             transactions.push({
                 date: txDate,
@@ -1412,11 +1447,10 @@
         // 2. Add Interest Credit if period >= 14 days
         if (daySpan >= 14) {
             const intDate = new Date(endParts.y, endParts.m, endParts.d - 2, 23, 50);
-            const intScale = (baseCurrency === 'JPY' || baseCurrency === 'KRW') ? 140 : 1;
-            const intAmt = Math.round((6.5 + Math.random() * 25) * intScale * 100) / 100;
+            let intAmt = isYen ? Math.round(85 + Math.random() * 450) : Math.round((6.5 + Math.random() * 25) * 100) / 100;
             transactions.push({
                 date: intDate,
-                desc: truncateDescriptor('INTEREST PAYMENT EARNED', truncLen),
+                desc: truncateDescriptor(isYen ? '利息 / INTEREST PAYMENT' : 'INTEREST PAYMENT EARNED', truncLen),
                 card: card4,
                 amount: intAmt,
                 type: 'credit',
@@ -1432,8 +1466,9 @@
             for (let h = 0; h < hours.length; h++) {
                 const txDate = new Date(startParts.y, startParts.m, startParts.d, hours[h], 15 + Math.floor(Math.random() * 30));
                 const m = pool[Math.floor(Math.random() * pool.length)];
-                const scale = (baseCurrency === 'JPY' || baseCurrency === 'KRW') ? 140 : 1;
-                let rawAmt = Math.round((m.min + Math.random() * (m.max - m.min)) * scale * 100) / 100;
+                let rawAmt = (m.min + Math.random() * (m.max - m.min));
+                if (!isYen && baseCurrency === 'KRW') rawAmt *= 140;
+                rawAmt = isYen ? Math.round(rawAmt) : Math.round(rawAmt * 100) / 100;
 
                 let fxObj = null;
                 if (isTraveler && m.origCurrency && m.origCurrency !== baseCurrency) {
@@ -1479,8 +1514,9 @@
                     const txDate = new Date(startParts.y, startParts.m, startParts.d + dayIdx, hr, mn);
                     const m = pool[Math.floor(Math.random() * pool.length)];
 
-                    const scale = (baseCurrency === 'JPY' || baseCurrency === 'KRW') ? 140 : 1;
-                    let rawAmt = Math.round((m.min + Math.random() * (m.max - m.min)) * scale * 100) / 100;
+                    let rawAmt = (m.min + Math.random() * (m.max - m.min));
+                    if (!isYen && baseCurrency === 'KRW') rawAmt *= 140;
+                    rawAmt = isYen ? Math.round(rawAmt) : Math.round(rawAmt * 100) / 100;
 
                     let fxObj = null;
                     if (isTraveler && m.origCurrency && m.origCurrency !== baseCurrency) {
@@ -1510,12 +1546,14 @@
             config.customTransactions.forEach(ctx => {
                 const cParts = parseYMD(ctx.date, endCal);
                 const cDate = new Date(cParts.y, cParts.m, cParts.d, 14, 0);
+                let cAmt = Number(ctx.amount) || 0;
+                cAmt = isYen ? Math.round(cAmt) : Math.round(cAmt * 100) / 100;
                 transactions.push({
                     id: ctx.id || ('ctx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
                     date: cDate,
-                    desc: truncateDescriptor(ctx.desc || 'Custom Transaction', truncLen),
+                    desc: truncateDescriptor(ctx.desc || 'Custom Purchase', truncLen),
                     card: ctx.card || card4,
-                    amount: Math.round((Number(ctx.amount) || 0) * 100) / 100,
+                    amount: cAmt,
                     type: ctx.type === 'credit' ? 'credit' : 'debit',
                     category: ctx.category || (ctx.type === 'credit' ? 'income' : 'shop'),
                     fx: null,
@@ -1527,24 +1565,33 @@
         // Sort chronologically for running balance calculation
         transactions.sort((a, b) => a.date.getTime() - b.date.getTime());
 
-        // 5. Calculate exact running balance and totals
+        // 5. Calculate exact running balance and ensure never negative
         let running = openBal;
         let totalCredits = 0;
         let totalDebits = 0;
+        const minBuffer = isYen ? 20000 : 150;
 
         transactions.forEach(tx => {
             if (tx.type === 'credit') {
                 totalCredits += tx.amount;
                 running += tx.amount;
             } else {
+                // Ensure balance never goes negative for non-custom items
+                if (running - tx.amount < minBuffer && !tx.isCustom) {
+                    tx.amount = Math.max(isYen ? 500 : 5, Math.floor((running - minBuffer) * 0.5));
+                    if (isYen) tx.amount = Math.round(tx.amount);
+                    else tx.amount = Math.round(tx.amount * 100) / 100;
+                }
                 totalDebits += tx.amount;
                 running -= tx.amount;
             }
-            tx.balance = Math.round(running * 100) / 100;
+            tx.balance = isYen ? Math.round(running) : Math.round(running * 100) / 100;
         });
 
         // Exact balance invariant
-        const closingBal = Math.round(running * 100) / 100;
+        totalCredits = isYen ? Math.round(totalCredits) : Math.round(totalCredits * 100) / 100;
+        totalDebits = isYen ? Math.round(totalDebits) : Math.round(totalDebits * 100) / 100;
+        const closingBal = isYen ? Math.round(openBal + totalCredits - totalDebits) : Math.round((openBal + totalCredits - totalDebits) * 100) / 100;
 
         // Apply sort order if requested ('desc' for newest first / today on top)
         if (sortOrder === 'desc') {
@@ -1552,10 +1599,10 @@
         }
 
         return {
-            openingBalance: Math.round(openBal * 100) / 100,
+            openingBalance: isYen ? Math.round(openBal) : Math.round(openBal * 100) / 100,
             closingBalance: closingBal,
-            totalCredits: Math.round(totalCredits * 100) / 100,
-            totalDebits: Math.round(totalDebits * 100) / 100,
+            totalCredits: totalCredits,
+            totalDebits: totalDebits,
             accountCurrency: baseCurrency,
             transactions: transactions
         };

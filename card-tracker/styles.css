@@ -29357,8 +29357,8 @@ tr.row-selected td {
 /* ── Bank Statement Generator 2-Column Responsive Grid ── */
 .bs-workspace {
     display: grid;
-    grid-template-columns: 460px minmax(0, 1fr);
-    gap: 16px;
+    grid-template-columns: 390px minmax(0, 1fr);
+    gap: 14px;
     align-items: flex-start;
     width: 100%;
     box-sizing: border-box;
@@ -29687,19 +29687,22 @@ tr.row-selected td {
 /* ── Document Canvas Container: Wide, Contained, Centered, Never Clipped ── */
 .bs2-wrap {
     margin-top: 0;
-    overflow: auto;
+    overflow-x: auto;
+    overflow-y: auto;
     background: #181d28;
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 8px;
     padding: 24px 20px;
-    display: flex;
-    justify-content: safe center;
-    align-items: flex-start;
     box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.35);
     max-height: calc(100vh - 150px);
     box-sizing: border-box;
     width: 100%;
     min-height: 520px;
+}
+
+.bs2-wrap #bs-page {
+    margin: 0 auto;
+    display: block;
 }
 
 @media (max-width: 1100px) {
