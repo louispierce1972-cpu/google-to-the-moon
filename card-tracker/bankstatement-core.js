@@ -1316,16 +1316,31 @@
     /**
      * Generator engine for realistic transactions enforcing exact balance formula
      */
+    function parseYMD(val, fallbackDate) {
+        if (val instanceof Date) return { y: val.getFullYear(), m: val.getMonth(), d: val.getDate() };
+        if (typeof val === 'string') {
+            const match = val.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+            if (match) {
+                return { y: Number(match[1]), m: Number(match[2]) - 1, d: Number(match[3]) };
+            }
+        }
+        const fb = fallbackDate || new Date();
+        return { y: fb.getFullYear(), m: fb.getMonth(), d: fb.getDate() };
+    }
+
     function generateStatementTransactions(config) {
         const country = config.country || 'us';
         const reg = getRegion(country);
         const baseCurrency = config.accountCurrency || reg.defaultCurrency || 'USD';
         const card4 = config.cardNumber ? String(config.cardNumber).replace(/\s/g, '').slice(-4) : '1016';
 
-        const dFrom = config.dateFrom ? new Date(config.dateFrom) : new Date(Date.now() - 30 * 86400000);
-        const dTo = config.dateTo ? new Date(config.dateTo) : new Date();
-        const diffMs = Math.max(0, dTo.getTime() - dFrom.getTime());
-        const diffDays = Math.max(1, Math.min(60, Math.floor(diffMs / 86400000) + 1));
+        // Parse calendar dates
+        const startParts = parseYMD(config.dateFrom, new Date(Date.now() - 30 * 86400000));
+        const endParts = parseYMD(config.dateTo, new Date());
+
+        const startCal = new Date(startParts.y, startParts.m, startParts.d);
+        const endCal = new Date(endParts.y, endParts.m, endParts.d);
+        const daySpan = Math.max(1, Math.round((endCal.getTime() - startCal.getTime()) / 86400000) + 1);
 
         const openBal = typeof config.openingBalance === 'number' && !isNaN(config.openingBalance)
             ? config.openingBalance
@@ -1356,12 +1371,12 @@
 
         // 1. Add Salary / Income credits
         let salaryCount = 0;
-        if (diffDays >= 25) salaryCount = 2;
-        else if (diffDays >= 7) salaryCount = 1;
+        if (daySpan >= 25) salaryCount = 2;
+        else if (daySpan >= 7) salaryCount = 1;
 
         for (let i = 0; i < salaryCount; i++) {
-            const dayOffset = Math.floor((diffDays / (salaryCount + 1)) * (i + 1));
-            const txDate = new Date(dFrom.getTime() + dayOffset * 86400000);
+            const dayOffset = Math.floor((daySpan / (salaryCount + 1)) * (i + 1));
+            const txDate = new Date(startParts.y, startParts.m, startParts.d + dayOffset, 9, 30);
             const incMerchant = MERCHANT_POOLS.income[i % MERCHANT_POOLS.income.length];
             const scale = (baseCurrency === 'JPY' || baseCurrency === 'KRW') ? 140 : 1;
             const amt = Math.round((incMerchant.min + Math.random() * (incMerchant.max - incMerchant.min)) * scale * 100) / 100;
@@ -1382,7 +1397,7 @@
             const incMerchant = MERCHANT_POOLS.income[3] || MERCHANT_POOLS.income[0];
             const scale = (baseCurrency === 'JPY' || baseCurrency === 'KRW') ? 140 : 1;
             const amt = Math.round((140 + Math.random() * 480) * scale * 100) / 100;
-            const txDate = new Date(dFrom.getTime() + (diffMs > 0 ? Math.random() * diffMs : 0));
+            const txDate = new Date(startParts.y, startParts.m, startParts.d, 10, 15);
             transactions.push({
                 date: txDate,
                 desc: truncateDescriptor(incMerchant.desc, truncLen),
@@ -1395,8 +1410,8 @@
         }
 
         // 2. Add Interest Credit if period >= 14 days
-        if (diffDays >= 14) {
-            const intDate = new Date(dTo.getTime() - 2 * 86400000);
+        if (daySpan >= 14) {
+            const intDate = new Date(endParts.y, endParts.m, endParts.d - 2, 23, 50);
             const intScale = (baseCurrency === 'JPY' || baseCurrency === 'KRW') ? 140 : 1;
             const intAmt = Math.round((6.5 + Math.random() * 25) * intScale * 100) / 100;
             transactions.push({
@@ -1410,66 +1425,109 @@
             });
         }
 
-        // 3. Generate daily debits
-        let numDebits;
-        if (diffDays === 1) {
-            numDebits = 3;
-        } else if (diffDays <= 3) {
-            numDebits = Math.max(4, diffDays * 2);
-        } else if (diffDays <= 7) {
-            numDebits = Math.max(7, diffDays * 2);
-        } else {
-            numDebits = Math.max(10, Math.min(45, Math.floor(diffDays * 0.95)));
-        }
+        // 3. Generate daily debits with realistic day-by-day distribution
+        // For single-day statements: 3 to 4 debits at distinct hours
+        if (daySpan === 1) {
+            const hours = [9, 12, 15, 19];
+            for (let h = 0; h < hours.length; h++) {
+                const txDate = new Date(startParts.y, startParts.m, startParts.d, hours[h], 15 + Math.floor(Math.random() * 30));
+                const m = pool[Math.floor(Math.random() * pool.length)];
+                const scale = (baseCurrency === 'JPY' || baseCurrency === 'KRW') ? 140 : 1;
+                let rawAmt = Math.round((m.min + Math.random() * (m.max - m.min)) * scale * 100) / 100;
 
-        for (let j = 0; j < numDebits; j++) {
-            const txDate = new Date(dFrom.getTime() + (diffMs > 0 ? Math.random() * diffMs : 0));
-            const m = pool[Math.floor(Math.random() * pool.length)];
-
-            const scale = (baseCurrency === 'JPY' || baseCurrency === 'KRW') ? 140 : 1;
-            let rawAmt = (m.min + Math.random() * (m.max - m.min)) * scale;
-            rawAmt = Math.round(rawAmt * 100) / 100;
-
-            // FX details if traveler mode or merchant has foreign currency
-            let fxObj = null;
-            if (isTraveler && m.origCurrency && m.origCurrency !== baseCurrency) {
-                const markupToApply = fxMode === 'direct' ? 0 : (fxMode === 'subaccount' ? 0 : fxMarkup);
-                const fxData = convertFX(baseCurrency, m.origCurrency, rawAmt, markupToApply);
-
-                let settlementText = '';
-                if (fxMode === 'subaccount') {
-                    settlementText = 'Multi-Currency Pocket (0% FX Fee)';
-                } else if (fxMode === 'direct') {
-                    settlementText = 'Direct Rate: 1 ' + baseCurrency + ' = ' + fxData.rate + ' ' + m.origCurrency;
-                } else {
-                    settlementText = 'FX Rate: ' + fxData.effectiveRate + ' (incl ' + markupToApply + '% fee)';
+                let fxObj = null;
+                if (isTraveler && m.origCurrency && m.origCurrency !== baseCurrency) {
+                    const markupToApply = fxMode === 'direct' ? 0 : (fxMode === 'subaccount' ? 0 : fxMarkup);
+                    const fxData = convertFX(baseCurrency, m.origCurrency, rawAmt, markupToApply);
+                    let settlementText = (fxMode === 'subaccount') ? 'Multi-Currency Pocket (0% FX Fee)' :
+                                         (fxMode === 'direct') ? 'Direct Rate: 1 ' + baseCurrency + ' = ' + fxData.rate + ' ' + m.origCurrency :
+                                         'FX Rate: ' + fxData.effectiveRate + ' (incl ' + markupToApply + '% fee)';
+                    fxObj = { origCurrency: m.origCurrency, origAmount: fxData.convertedAmount, rate: fxData.effectiveRate, fee: fxData.fee, settlementMode: fxMode, settlementText: settlementText };
                 }
 
-                fxObj = {
-                    origCurrency: m.origCurrency,
-                    origAmount: fxData.convertedAmount,
-                    rate: fxData.effectiveRate,
-                    fee: fxData.fee,
-                    settlementMode: fxMode,
-                    settlementText: settlementText
-                };
+                transactions.push({
+                    date: txDate,
+                    desc: truncateDescriptor(m.desc, truncLen),
+                    card: card4,
+                    amount: rawAmt,
+                    type: 'debit',
+                    category: m.cat,
+                    fx: fxObj
+                });
             }
+        } else {
+            // Multi-day statements: iterate through each calendar day
+            for (let dayIdx = 0; dayIdx < daySpan; dayIdx++) {
+                const isLastDay = (dayIdx === daySpan - 1);
+                let dailyTxCount;
 
-            transactions.push({
-                date: txDate,
-                desc: truncateDescriptor(m.desc, truncLen),
-                card: card4,
-                amount: rawAmt,
-                type: 'debit',
-                category: m.cat,
-                fx: fxObj
+                if (isLastDay) {
+                    // Last day (today) ALWAYS has at least 1-2 transactions
+                    dailyTxCount = Math.random() < 0.4 ? 1 : 2;
+                } else {
+                    // Realistic daily mix: 15% 0 tx, 45% 1 tx, 25% 2 tx, 15% 3 tx
+                    const r = Math.random();
+                    if (r < 0.15) dailyTxCount = 0;
+                    else if (r < 0.60) dailyTxCount = 1;
+                    else if (r < 0.85) dailyTxCount = 2;
+                    else dailyTxCount = 3;
+                }
+
+                for (let k = 0; k < dailyTxCount; k++) {
+                    const hr = isLastDay ? (10 + k * 4 + Math.floor(Math.random() * 2)) : (8 + Math.floor(Math.random() * 13));
+                    const mn = Math.floor(Math.random() * 60);
+                    const txDate = new Date(startParts.y, startParts.m, startParts.d + dayIdx, hr, mn);
+                    const m = pool[Math.floor(Math.random() * pool.length)];
+
+                    const scale = (baseCurrency === 'JPY' || baseCurrency === 'KRW') ? 140 : 1;
+                    let rawAmt = Math.round((m.min + Math.random() * (m.max - m.min)) * scale * 100) / 100;
+
+                    let fxObj = null;
+                    if (isTraveler && m.origCurrency && m.origCurrency !== baseCurrency) {
+                        const markupToApply = fxMode === 'direct' ? 0 : (fxMode === 'subaccount' ? 0 : fxMarkup);
+                        const fxData = convertFX(baseCurrency, m.origCurrency, rawAmt, markupToApply);
+                        let settlementText = (fxMode === 'subaccount') ? 'Multi-Currency Pocket (0% FX Fee)' :
+                                             (fxMode === 'direct') ? 'Direct Rate: 1 ' + baseCurrency + ' = ' + fxData.rate + ' ' + m.origCurrency :
+                                             'FX Rate: ' + fxData.effectiveRate + ' (incl ' + markupToApply + '% fee)';
+                        fxObj = { origCurrency: m.origCurrency, origAmount: fxData.convertedAmount, rate: fxData.effectiveRate, fee: fxData.fee, settlementMode: fxMode, settlementText: settlementText };
+                    }
+
+                    transactions.push({
+                        date: txDate,
+                        desc: truncateDescriptor(m.desc, truncLen),
+                        card: card4,
+                        amount: rawAmt,
+                        type: 'debit',
+                        category: m.cat,
+                        fx: fxObj
+                    });
+                }
+            }
+        }
+
+        // 4. Merge custom transactions if provided
+        if (config.customTransactions && Array.isArray(config.customTransactions)) {
+            config.customTransactions.forEach(ctx => {
+                const cParts = parseYMD(ctx.date, endCal);
+                const cDate = new Date(cParts.y, cParts.m, cParts.d, 14, 0);
+                transactions.push({
+                    id: ctx.id || ('ctx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+                    date: cDate,
+                    desc: truncateDescriptor(ctx.desc || 'Custom Transaction', truncLen),
+                    card: ctx.card || card4,
+                    amount: Math.round((Number(ctx.amount) || 0) * 100) / 100,
+                    type: ctx.type === 'credit' ? 'credit' : 'debit',
+                    category: ctx.category || (ctx.type === 'credit' ? 'income' : 'shop'),
+                    fx: null,
+                    isCustom: true
+                });
             });
         }
 
         // Sort chronologically for running balance calculation
-        transactions.sort((a, b) => a.date - b.date);
+        transactions.sort((a, b) => a.date.getTime() - b.date.getTime());
 
-        // 4. Calculate exact running balance and totals
+        // 5. Calculate exact running balance and totals
         let running = openBal;
         let totalCredits = 0;
         let totalDebits = 0;
@@ -1490,7 +1548,7 @@
 
         // Apply sort order if requested ('desc' for newest first / today on top)
         if (sortOrder === 'desc') {
-            transactions.sort((a, b) => b.date - a.date);
+            transactions.sort((a, b) => b.date.getTime() - a.date.getTime());
         }
 
         return {

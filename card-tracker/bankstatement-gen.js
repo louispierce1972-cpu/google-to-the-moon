@@ -46,7 +46,8 @@ var _BS = {
     customBankSub: '',
     customBankAddr: '',
     customBankPhone: '',
-    customBankWeb: ''
+    customBankWeb: '',
+    customTransactions: []        // Array of custom transactions { id, date, desc, type, amount }
 };
 
 // Legacy compatibility shim for _BS_BANKS
@@ -177,7 +178,8 @@ function _bsGen() {
             fxMarkupPercent: Number(_BS.fxMarkupPercent) || 1.5,
             fxSettlementMode: _BS.fxSettlementMode,
             truncationLength: Number(_BS.truncationLength) || 0,
-            sortOrder: _BS.sortOrder || 'desc'
+            sortOrder: _BS.sortOrder || 'desc',
+            customTransactions: _BS.customTransactions || []
         };
         var res = _BS_CORE.generateStatementTransactions(cfg);
         _BS.openingBalance = res.openingBalance;
@@ -271,6 +273,9 @@ function _bsPreviewClassic() {
         var amtColor = isCr ? 'color:#16a34a;' : 'color:#222;';
         var bg = idx % 2 ? 'background:#fafafa;' : '';
         var det = _bsE(tx.desc);
+        if (tx.isCustom) {
+            det += ' <span ' + S + '="font-size:8px;background:#e0e7ff;color:#4338ca;padding:1px 5px;border-radius:2px;font-weight:700;margin-left:4px">CUSTOM</span>';
+        }
         if (tx.card) det += ' <span ' + S + '="color:#888;font-size:9px">(xx' + tx.card + ')</span>';
 
         // FX Details line
@@ -367,7 +372,8 @@ function _bsPreviewNeobank() {
         var amtColor = isCr ? 'color:#059669;' : 'color:#111827;';
 
         var icon = '💳';
-        if (tx.category === 'income') icon = '💰';
+        if (tx.isCustom) icon = '⭐';
+        else if (tx.category === 'income') icon = '💰';
         else if (tx.category === 'interest') icon = '📈';
         else if (tx.category === 'airline' || tx.category === 'hotel') icon = '✈️';
         else if (tx.category === 'sub') icon = '🔄';
@@ -379,6 +385,8 @@ function _bsPreviewNeobank() {
             fxLine = '<div style="font-size:8px;color:#b45309;margin-top:2px">' +
                 'FX: ' + _bsF(tx.fx.origAmount, tx.fx.origCurrency) + ' · ' + _bsE(tx.fx.settlementText) + '</div>';
         }
+
+        var customBadge = tx.isCustom ? ' <span ' + S + '="font-size:7px;background:#e0e7ff;color:#4338ca;padding:1px 5px;border-radius:3px;font-weight:700;margin-left:4px">CUSTOM</span>' : '';
 
         var equivAmtHTML = '';
         var equivBalHTML = '';
@@ -392,7 +400,7 @@ function _bsPreviewNeobank() {
             '<td ' + S + '="padding:8px 12px;vertical-align:middle">' +
             '<div ' + S + '="display:flex;align-items:center;gap:8px">' +
             '<span ' + S + '="font-size:14px">' + icon + '</span>' +
-            '<div><div ' + S + '="font-size:10px;font-weight:600;color:#1f2937">' + _bsE(tx.desc) + '</div>' + fxLine + '</div>' +
+            '<div><div ' + S + '="font-size:10px;font-weight:600;color:#1f2937">' + _bsE(tx.desc) + customBadge + '</div>' + fxLine + '</div>' +
             '</div></td>' +
             '<td ' + S + '="padding:8px 12px;text-align:right;white-space:nowrap;font-size:11px;vertical-align:middle;' + amtColor + '">' + amtS + equivAmtHTML + '</td>' +
             '<td ' + S + '="padding:8px 12px;text-align:right;white-space:nowrap;font-size:10px;color:#4b5563;font-weight:500;vertical-align:middle"><span ' + S + '="background:#f3f4f6;padding:2px 7px;border-radius:4px">' + _bsF(tx.balance, _BS.accountCurrency) + '</span>' + equivBalHTML + '</td>' +
@@ -598,6 +606,36 @@ function _renderBankStatementGenerator() {
         colorDotsHTML += '<div class="bs-color-preset" style="background:' + c + '" data-color="' + c + '" title="' + c + '"></div>';
     });
 
+    // Custom Transactions List HTML
+    var customTxListHTML = '';
+    var ctxs = _BS.customTransactions || [];
+    if (ctxs.length === 0) {
+        customTxListHTML = '<div style="font-size:10px;color:#94a3b8;font-style:italic;margin-top:6px;line-height:1.4">' +
+            'No custom transactions yet. Set date, merchant, amount and click <b>➕ ADD</b> to insert your custom transaction into the statement.' +
+            '</div>';
+    } else {
+        customTxListHTML = '<div class="bs-ctx-list" style="margin-top:8px;display:flex;flex-direction:column;gap:5px;max-height:160px;overflow-y:auto;padding-right:2px">';
+        ctxs.forEach(function (ctx) {
+            var isCr = ctx.type === 'credit';
+            var badgeBg = isCr ? '#dcfce7' : '#fee2e2';
+            var badgeCol = isCr ? '#15803d' : '#b91c1c';
+            var amtCol = isCr ? '#4ade80' : '#f87171';
+            var sign = isCr ? '+' : '-';
+            customTxListHTML += '<div style="display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:5px;padding:5px 8px;font-size:11px">' +
+                '<div style="display:flex;align-items:center;gap:6px;overflow:hidden">' +
+                '<span style="font-size:8px;font-weight:800;background:' + badgeBg + ';color:' + badgeCol + ';padding:1px 5px;border-radius:3px">' + (isCr ? 'CR' : 'DB') + '</span>' +
+                '<span style="color:#94a3b8;font-size:10px;white-space:nowrap">' + _bsE(ctx.date) + '</span>' +
+                '<span style="font-weight:600;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px" title="' + _bsE(ctx.desc) + '">' + _bsE(ctx.desc) + '</span>' +
+                '</div>' +
+                '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0">' +
+                '<span style="font-weight:700;' + amtCol + '">' + sign + _bsF(ctx.amount, _BS.accountCurrency) + '</span>' +
+                '<button type="button" class="bs-ctx-del-btn" data-ctx-id="' + _bsE(ctx.id) + '" style="background:transparent;border:none;color:#ef4444;cursor:pointer;font-size:12px;padding:2px 4px;line-height:1;border-radius:3px" title="Delete custom transaction">✕</button>' +
+                '</div>' +
+                '</div>';
+        });
+        customTxListHTML += '</div>';
+    }
+
     area.innerHTML =
         '<div class="ck-container bs-ck-container">' +
         '<div class="ck-header"><div class="ck-title"><span class="ck-icon">🏦</span><span>BANK STATEMENT GENERATOR</span></div><div class="ck-modes">' + mh + '</div></div>' +
@@ -742,6 +780,22 @@ function _renderBankStatementGenerator() {
         '<option value="desc"' + (_BS.sortOrder === 'desc' ? ' selected' : '') + '>⬇️ Newest First (Сверху свежие)</option>' +
         '<option value="asc"' + (_BS.sortOrder === 'asc' ? ' selected' : '') + '>⬆️ Oldest First (Сверху старые)</option>' +
         '</select></div>' +
+        '</div>' +
+
+        // Custom Transaction Box (Кастомная транзакция)
+        '<div class="bs-custom-tx-panel" style="margin-top:8px;margin-bottom:8px;padding:10px 12px;background:rgba(255,255,255,.025);border:1px dashed rgba(99,102,241,.4);border-radius:6px;display:flex;flex-direction:column;gap:6px">' +
+        '<div style="font-size:10px;font-weight:700;color:#a5b4fc;display:flex;align-items:center;justify-content:space-between">' +
+        '<span>➕ CUSTOM TRANSACTION / КАСТОМНАЯ ТРАНЗАКЦИЯ</span>' +
+        '<span style="font-size:9px;color:#94a3b8;font-weight:normal">Auto-recalculated</span>' +
+        '</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end">' +
+        '<div class="bs-fg" style="flex:1;min-width:110px;margin-bottom:0"><label class="bs-label" style="font-size:9px">Date / Дата</label><input type="date" class="bs-input" id="bs-ctx-date" value="' + (_BS.dateTo || new Date().toISOString().slice(0, 10)) + '"></div>' +
+        '<div class="bs-fg" style="flex:2;min-width:130px;margin-bottom:0"><label class="bs-label" style="font-size:9px">Store / Merchant (Amazon...)</label><input type="text" class="bs-input" id="bs-ctx-desc" placeholder="e.g. Amazon, Apple Store"></div>' +
+        '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:85px;margin-bottom:0"><label class="bs-label" style="font-size:9px">Type</label><select class="bs-select" id="bs-ctx-type"><option value="debit">Debit (-)</option><option value="credit">Credit (+)</option></select></div>' +
+        '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:85px;margin-bottom:0"><label class="bs-label" style="font-size:9px">Amount (' + _bsE(_BS.accountCurrency) + ')</label><input type="number" step="any" min="0.01" class="bs-input" id="bs-ctx-amount" placeholder="349.00"></div>' +
+        '<button type="button" class="bs-gen-btn" id="bs-ctx-add-btn" style="height:28px;padding:0 12px;background:#4f46e5;color:#fff;border:none;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:4px">➕ ADD</button>' +
+        '</div>' +
+        customTxListHTML +
         '</div>' +
 
         // Section 4: Action Buttons (GENERATE, DOWNLOAD PDF, DOWNLOAD PNG)
@@ -1052,6 +1106,52 @@ function _bsBind() {
             }
             _bsGen();
             _renderBankStatementGenerator();
+        });
+    });
+
+    // Custom Transaction: Add button handler
+    var ctxAddBtn = document.getElementById('bs-ctx-add-btn');
+    if (ctxAddBtn) {
+        ctxAddBtn.addEventListener('click', function () {
+            var dateInput = document.getElementById('bs-ctx-date');
+            var descInput = document.getElementById('bs-ctx-desc');
+            var typeInput = document.getElementById('bs-ctx-type');
+            var amtInput = document.getElementById('bs-ctx-amount');
+
+            var descVal = (descInput && descInput.value.trim()) || 'Amazon';
+            var amtVal = amtInput ? parseFloat(amtInput.value) : 0;
+            var dateVal = (dateInput && dateInput.value) || _BS.dateTo || new Date().toISOString().slice(0, 10);
+            var typeVal = (typeInput && typeInput.value) === 'credit' ? 'credit' : 'debit';
+
+            if (!amtVal || isNaN(amtVal) || amtVal <= 0) {
+                alert('Please enter a valid amount greater than 0 (e.g. 349).');
+                if (amtInput) amtInput.focus();
+                return;
+            }
+
+            if (!_BS.customTransactions) _BS.customTransactions = [];
+            _BS.customTransactions.push({
+                id: 'ctx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                date: dateVal,
+                desc: descVal,
+                type: typeVal,
+                amount: Math.round(amtVal * 100) / 100
+            });
+
+            _bsGen();
+            _renderBankStatementGenerator();
+        });
+    }
+
+    // Custom Transaction: Delete button handler
+    area.querySelectorAll('.bs-ctx-del-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var id = btn.dataset.ctxId;
+            if (_BS.customTransactions && id) {
+                _BS.customTransactions = _BS.customTransactions.filter(function (t) { return t.id !== id; });
+                _bsGen();
+                _renderBankStatementGenerator();
+            }
         });
     });
 

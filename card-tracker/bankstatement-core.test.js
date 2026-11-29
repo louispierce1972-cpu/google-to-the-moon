@@ -140,4 +140,76 @@ test('generateStatementTransactions produces FX details in traveler mode', () =>
     assert.ok(firstFx.fx.settlementText.includes('FX Rate'), 'Must include human readable settlement details');
 });
 
+test('generateStatementTransactions guarantees today date transaction and realistic daily mix', () => {
+    const todayStr = '2026-11-29';
+    const cfg = {
+        country: 'japan',
+        accountCurrency: 'USD',
+        dateFrom: '2026-11-01',
+        dateTo: todayStr,
+        openingBalance: 5000.00,
+        sortOrder: 'desc'
+    };
+
+    const res = Core.generateStatementTransactions(cfg);
+    assert.ok(res.transactions.length > 0, 'Must have transactions');
+
+    // First transaction when sorted desc must be on today's date (2026-11-29)
+    const firstTx = res.transactions[0];
+    const firstTxYMD = `${firstTx.date.getFullYear()}-${String(firstTx.date.getMonth() + 1).padStart(2, '0')}-${String(firstTx.date.getDate()).padStart(2, '0')}`;
+    assert.strictEqual(firstTxYMD, todayStr, 'Top transaction when sortOrder=desc must be today (2026-11-29)');
+
+    // Verify daily mix across days has variance (some days 1, some 2, some 3)
+    const countsByDay = {};
+    res.transactions.forEach(t => {
+        const d = `${t.date.getFullYear()}-${String(t.date.getMonth() + 1).padStart(2, '0')}-${String(t.date.getDate()).padStart(2, '0')}`;
+        countsByDay[d] = (countsByDay[d] || 0) + 1;
+    });
+    const counts = Object.values(countsByDay);
+    const hasDifferentCounts = Math.min(...counts) !== Math.max(...counts);
+    assert.ok(hasDifferentCounts, 'Daily counts must vary across days (realistic mix: 1, 2, 3 tx/day)');
+});
+
+test('generateStatementTransactions supports custom transactions with exact balance invariant', () => {
+    const cfg = {
+        country: 'us',
+        accountCurrency: 'USD',
+        dateFrom: '2026-11-01',
+        dateTo: '2026-11-29',
+        openingBalance: 3000.00,
+        sortOrder: 'desc',
+        customTransactions: [
+            { id: 'ctx_amazon', date: '2026-11-29', desc: 'Amazon.com', amount: 349.00, type: 'debit' },
+            { id: 'ctx_refund', date: '2026-11-15', desc: 'Client Refund', amount: 150.00, type: 'credit' }
+        ]
+    };
+
+    const res = Core.generateStatementTransactions(cfg);
+    const amazonTx = res.transactions.find(t => t.id === 'ctx_amazon');
+    assert.ok(amazonTx, 'Amazon custom transaction must be included');
+    assert.strictEqual(amazonTx.amount, 349.00);
+    assert.strictEqual(amazonTx.type, 'debit');
+    assert.strictEqual(amazonTx.isCustom, true);
+
+    const refundTx = res.transactions.find(t => t.id === 'ctx_refund');
+    assert.ok(refundTx, 'Refund custom transaction must be included');
+    assert.strictEqual(refundTx.amount, 150.00);
+    assert.strictEqual(refundTx.type, 'credit');
+    assert.strictEqual(refundTx.isCustom, true);
+
+    // Exact balance formula must strictly hold
+    const expectedClosing = Math.round((res.openingBalance + res.totalCredits - res.totalDebits) * 100) / 100;
+    assert.strictEqual(res.closingBalance, expectedClosing, 'Closing balance must match exact sum of credits and debits');
+
+    // Chronological running balances must all be strictly consistent
+    const chronoTxs = [...res.transactions].sort((a, b) => a.date.getTime() - b.date.getTime());
+    let running = res.openingBalance;
+    chronoTxs.forEach((tx, idx) => {
+        if (tx.type === 'credit') running += tx.amount;
+        else running -= tx.amount;
+        running = Math.round(running * 100) / 100;
+        assert.strictEqual(tx.balance, running, `Running balance at chrono idx ${idx} must match running calculation`);
+    });
+});
+
 console.log(`\nAll ${passed} tests passed successfully!`);
