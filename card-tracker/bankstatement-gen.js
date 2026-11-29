@@ -47,6 +47,7 @@ var _BS = {
     customBankAddr: '',
     customBankPhone: '',
     customBankWeb: '',
+    customTxType: 'debit',        // 'debit' (Minus / Expense) | 'credit' (Plus / Deposit)
     customTransactions: []        // Array of custom transactions { id, date, desc, type, amount }
 };
 
@@ -234,9 +235,14 @@ function _bsGetAccountDetailsRows(bank, reg) {
     var dateOpenedLabel = _bsTerm('dateOpened');
 
     var rows = [
-        { label: _bsTerm('accountName'), val: _BS.holderName },
-        { label: primaryLabel, val: _BS.routingNumber }
+        { label: _bsTerm('accountName'), val: _BS.holderName }
     ];
+
+    if (_BS.cardNumber) {
+        rows.push({ label: 'Card Number', val: _BS.cardNumber });
+    }
+
+    rows.push({ label: primaryLabel, val: _BS.routingNumber });
 
     if (_BS.accountNumber) {
         rows.push({ label: secondaryLabel, val: _BS.accountNumber });
@@ -273,9 +279,6 @@ function _bsPreviewClassic() {
         var amtColor = isCr ? 'color:#16a34a;' : 'color:#222;';
         var bg = idx % 2 ? 'background:#fafafa;' : '';
         var det = _bsE(tx.desc);
-        if (tx.isCustom) {
-            det += ' <span ' + S + '="font-size:8px;background:#e0e7ff;color:#4338ca;padding:1px 5px;border-radius:2px;font-weight:700;margin-left:4px">CUSTOM</span>';
-        }
         if (tx.card) det += ' <span ' + S + '="color:#888;font-size:9px">(xx' + tx.card + ')</span>';
 
         // FX Details line
@@ -372,8 +375,7 @@ function _bsPreviewNeobank() {
         var amtColor = isCr ? 'color:#059669;' : 'color:#111827;';
 
         var icon = '💳';
-        if (tx.isCustom) icon = '⭐';
-        else if (tx.category === 'income') icon = '💰';
+        if (tx.type === 'credit' || tx.category === 'income') icon = '💰';
         else if (tx.category === 'interest') icon = '📈';
         else if (tx.category === 'airline' || tx.category === 'hotel') icon = '✈️';
         else if (tx.category === 'sub') icon = '🔄';
@@ -385,8 +387,6 @@ function _bsPreviewNeobank() {
             fxLine = '<div style="font-size:8px;color:#b45309;margin-top:2px">' +
                 'FX: ' + _bsF(tx.fx.origAmount, tx.fx.origCurrency) + ' · ' + _bsE(tx.fx.settlementText) + '</div>';
         }
-
-        var customBadge = tx.isCustom ? ' <span ' + S + '="font-size:7px;background:#e0e7ff;color:#4338ca;padding:1px 5px;border-radius:3px;font-weight:700;margin-left:4px">CUSTOM</span>' : '';
 
         var equivAmtHTML = '';
         var equivBalHTML = '';
@@ -400,7 +400,7 @@ function _bsPreviewNeobank() {
             '<td ' + S + '="padding:8px 12px;vertical-align:middle">' +
             '<div ' + S + '="display:flex;align-items:center;gap:8px">' +
             '<span ' + S + '="font-size:14px">' + icon + '</span>' +
-            '<div><div ' + S + '="font-size:10px;font-weight:600;color:#1f2937">' + _bsE(tx.desc) + customBadge + '</div>' + fxLine + '</div>' +
+            '<div><div ' + S + '="font-size:10px;font-weight:600;color:#1f2937">' + _bsE(tx.desc) + '</div>' + fxLine + '</div>' +
             '</div></td>' +
             '<td ' + S + '="padding:8px 12px;text-align:right;white-space:nowrap;font-size:11px;vertical-align:middle;' + amtColor + '">' + amtS + equivAmtHTML + '</td>' +
             '<td ' + S + '="padding:8px 12px;text-align:right;white-space:nowrap;font-size:10px;color:#4b5563;font-weight:500;vertical-align:middle"><span ' + S + '="background:#f3f4f6;padding:2px 7px;border-radius:4px">' + _bsF(tx.balance, _BS.accountCurrency) + '</span>' + equivBalHTML + '</td>' +
@@ -611,7 +611,7 @@ function _renderBankStatementGenerator() {
     var ctxs = _BS.customTransactions || [];
     if (ctxs.length === 0) {
         customTxListHTML = '<div style="font-size:10px;color:#94a3b8;font-style:italic;margin-top:6px;line-height:1.4">' +
-            'No custom transactions yet. Set date, merchant, amount and click <b>➕ ADD</b> to insert your custom transaction into the statement.' +
+            'No custom transactions yet. Select Minus (-) or Plus (+), enter merchant and amount, then click <b>➕ ADD</b>.' +
             '</div>';
     } else {
         customTxListHTML = '<div class="bs-ctx-list" style="margin-top:8px;display:flex;flex-direction:column;gap:5px;max-height:160px;overflow-y:auto;padding-right:2px">';
@@ -621,9 +621,10 @@ function _renderBankStatementGenerator() {
             var badgeCol = isCr ? '#15803d' : '#b91c1c';
             var amtCol = isCr ? '#4ade80' : '#f87171';
             var sign = isCr ? '+' : '-';
+            var typeLabel = isCr ? '+ Пополнение' : '− Списание';
             customTxListHTML += '<div style="display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:5px;padding:5px 8px;font-size:11px">' +
                 '<div style="display:flex;align-items:center;gap:6px;overflow:hidden">' +
-                '<span style="font-size:8px;font-weight:800;background:' + badgeBg + ';color:' + badgeCol + ';padding:1px 5px;border-radius:3px">' + (isCr ? 'CR' : 'DB') + '</span>' +
+                '<span style="font-size:8px;font-weight:800;background:' + badgeBg + ';color:' + badgeCol + ';padding:1px 5px;border-radius:3px;white-space:nowrap">' + typeLabel + '</span>' +
                 '<span style="color:#94a3b8;font-size:10px;white-space:nowrap">' + _bsE(ctx.date) + '</span>' +
                 '<span style="font-weight:600;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px" title="' + _bsE(ctx.desc) + '">' + _bsE(ctx.desc) + '</span>' +
                 '</div>' +
@@ -783,17 +784,23 @@ function _renderBankStatementGenerator() {
         '</div>' +
 
         // Custom Transaction Box (Кастомная транзакция)
-        '<div class="bs-custom-tx-panel" style="margin-top:8px;margin-bottom:8px;padding:10px 12px;background:rgba(255,255,255,.025);border:1px dashed rgba(99,102,241,.4);border-radius:6px;display:flex;flex-direction:column;gap:6px">' +
+        '<div class="bs-custom-tx-panel" style="margin-top:8px;margin-bottom:8px;padding:10px 12px;background:rgba(255,255,255,.025);border:1px dashed rgba(99,102,241,.4);border-radius:6px;display:flex;flex-direction:column;gap:8px">' +
         '<div style="font-size:10px;font-weight:700;color:#a5b4fc;display:flex;align-items:center;justify-content:space-between">' +
-        '<span>➕ CUSTOM TRANSACTION / КАСТОМНАЯ ТРАНЗАКЦИЯ</span>' +
-        '<span style="font-size:9px;color:#94a3b8;font-weight:normal">Auto-recalculated</span>' +
+        '<span>➕ ДОБАВИТЬ ТРАНЗАКЦИЮ</span>' +
+        '<span style="font-size:9px;color:#94a3b8;font-weight:normal">Мгновенный пересчет баланса</span>' +
         '</div>' +
+
+        // Segmented selector for Minus (Expense) vs Plus (Deposit)
+        '<div style="display:flex;gap:6px;align-items:center">' +
+        '<button type="button" class="bs-ctx-type-btn ' + (_BS.customTxType !== 'credit' ? 'active-debit' : '') + '" data-type="debit" style="flex:1;height:28px;border-radius:4px;border:1px solid ' + (_BS.customTxType !== 'credit' ? '#ef4444' : 'rgba(255,255,255,.1)') + ';background:' + (_BS.customTxType !== 'credit' ? 'rgba(239,68,68,.25)' : 'rgba(255,255,255,.03)') + ';color:' + (_BS.customTxType !== 'credit' ? '#fca5a5' : '#94a3b8') + ';font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px">➖ Минус / Списание (-)</button>' +
+        '<button type="button" class="bs-ctx-type-btn ' + (_BS.customTxType === 'credit' ? 'active-credit' : '') + '" data-type="credit" style="flex:1;height:28px;border-radius:4px;border:1px solid ' + (_BS.customTxType === 'credit' ? '#22c55e' : 'rgba(255,255,255,.1)') + ';background:' + (_BS.customTxType === 'credit' ? 'rgba(34,197,94,.25)' : 'rgba(255,255,255,.03)') + ';color:' + (_BS.customTxType === 'credit' ? '#86efac' : '#94a3b8') + ';font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px">➕ Плюс / Депозит (+)</button>' +
+        '</div>' +
+
         '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end">' +
         '<div class="bs-fg" style="flex:1;min-width:110px;margin-bottom:0"><label class="bs-label" style="font-size:9px">Date / Дата</label><input type="date" class="bs-input" id="bs-ctx-date" value="' + (_BS.dateTo || new Date().toISOString().slice(0, 10)) + '"></div>' +
-        '<div class="bs-fg" style="flex:2;min-width:130px;margin-bottom:0"><label class="bs-label" style="font-size:9px">Store / Merchant (Amazon...)</label><input type="text" class="bs-input" id="bs-ctx-desc" placeholder="e.g. Amazon, Apple Store"></div>' +
-        '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:85px;margin-bottom:0"><label class="bs-label" style="font-size:9px">Type</label><select class="bs-select" id="bs-ctx-type"><option value="debit">Debit (-)</option><option value="credit">Credit (+)</option></select></div>' +
-        '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:85px;margin-bottom:0"><label class="bs-label" style="font-size:9px">Amount (' + _bsE(_BS.accountCurrency) + ')</label><input type="number" step="any" min="0.01" class="bs-input" id="bs-ctx-amount" placeholder="349.00"></div>' +
-        '<button type="button" class="bs-gen-btn" id="bs-ctx-add-btn" style="height:28px;padding:0 12px;background:#4f46e5;color:#fff;border:none;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:4px">➕ ADD</button>' +
+        '<div class="bs-fg" style="flex:2;min-width:140px;margin-bottom:0"><label class="bs-label" style="font-size:9px">Store / Merchant (Amazon, Shop...)</label><input type="text" class="bs-input" id="bs-ctx-desc" placeholder="e.g. Amazon, Apple Store"></div>' +
+        '<div class="bs-fg bs-fg-sm" style="flex:1;min-width:95px;margin-bottom:0"><label class="bs-label" style="font-size:9px">Amount (' + _bsE(_BS.accountCurrency) + ')</label><input type="number" step="any" min="0.01" class="bs-input" id="bs-ctx-amount" placeholder="349.00"></div>' +
+        '<button type="button" class="bs-gen-btn" id="bs-ctx-add-btn" style="height:28px;padding:0 14px;background:#4f46e5;color:#fff;border:none;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:4px">➕ ADD</button>' +
         '</div>' +
         customTxListHTML +
         '</div>' +
@@ -1110,18 +1117,26 @@ function _bsBind() {
     });
 
     // Custom Transaction: Add button handler
+    // Custom Transaction: Type Toggle (Debit vs Credit)
+    area.querySelectorAll('.bs-ctx-type-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            _BS.customTxType = btn.dataset.type === 'credit' ? 'credit' : 'debit';
+            _renderBankStatementGenerator();
+        });
+    });
+
+    // Custom Transaction: Add button handler
     var ctxAddBtn = document.getElementById('bs-ctx-add-btn');
     if (ctxAddBtn) {
         ctxAddBtn.addEventListener('click', function () {
             var dateInput = document.getElementById('bs-ctx-date');
             var descInput = document.getElementById('bs-ctx-desc');
-            var typeInput = document.getElementById('bs-ctx-type');
             var amtInput = document.getElementById('bs-ctx-amount');
 
             var descVal = (descInput && descInput.value.trim()) || 'Amazon';
             var amtVal = amtInput ? parseFloat(amtInput.value) : 0;
             var dateVal = (dateInput && dateInput.value) || _BS.dateTo || new Date().toISOString().slice(0, 10);
-            var typeVal = (typeInput && typeInput.value) === 'credit' ? 'credit' : 'debit';
+            var typeVal = _BS.customTxType === 'credit' ? 'credit' : 'debit';
 
             if (!amtVal || isNaN(amtVal) || amtVal <= 0) {
                 alert('Please enter a valid amount greater than 0 (e.g. 349).');
