@@ -6234,19 +6234,34 @@ function renderDocs() {
             <button class="dc-btn" ${_dcPage >= pages ? 'disabled' : ''} onclick="_dcGoPage(${_dcPage + 1})">Next &rsaquo;</button>
         </div>` : '';
 
+    const countHtml = q ? `<span class="dc-count">Showing <b>${filtered.length}</b> of <b>${all.length}</b></span>` : '';
     area.innerHTML = `
-        <div class="bv-bar">
+        <div class="dc-toolbar">
+            <button class="dc-import-btn" onclick="openDocBulkModal()" title="Paste records to import">
+                <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 4v12M4 10h12"/></svg>
+                <span>Import</span>
+            </button>
+            <div class="dc-search-wrap${q ? ' has-text' : ''}">
+                <svg class="dc-search-ico" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg>
+                <input id="dc-search" class="dc-search" type="text" autocomplete="off" spellcheck="false" placeholder="Search name, address, zip, DOB..." value="${DocsCore.escapeHtml(STATE.search || '')}">
+                <button class="dc-search-clear" title="Clear" onclick="_dcClearSearch()">&times;</button>
+            </div>
+            ${countHtml}
+            <span class="dc-toolbar-sp"></span>
             <span class="bv-pill"><span class="bv-s bv-sa">V</span> Verified <b>${verified}</b></span>
             <span class="bv-pill"><span class="bv-s bv-sd">S</span> Suspended <b>${suspended}</b></span>
             <span class="bv-pill">TOTAL <b>${all.length}</b></span>
-            ${q ? `<span class="bv-pill">MATCHED <b>${filtered.length}</b></span>` : ''}
-            <label class="bulk-check" style="margin-left:auto"><input type="checkbox" id="select-all-cb" onchange="toggleSelectAll(this.checked)"></label><button class="dc-btn" onclick="_dcCopyAll()">Copy All</button>
-            <button class="bv-ib" onclick="openDocBulkModal()">+ Import</button>
+            <label class="bulk-check"><input type="checkbox" id="select-all-cb" onchange="toggleSelectAll(this.checked)"></label><button class="dc-btn" onclick="_dcCopyAll()">Copy All</button>
         </div>
         ${pager}
-        <div class="dc-list">${rowsHtml || `<div class="dc-empty">${q ? 'No matches.' : 'No documents yet. Click + Add to paste records.'}</div>`}</div>
+        <div class="dc-list">${rowsHtml || `<div class="dc-empty">${q ? 'No matches.' : 'No documents yet. Click + Import to paste records.'}</div>`}</div>
         ${pager}`;
 
+    const si = document.getElementById('dc-search');
+    if (si) {
+        si.addEventListener('input', () => _dcSetSearch(si.value));
+        if (_dcRefocus) { si.focus(); si.setSelectionRange(si.value.length, si.value.length); _dcRefocus = false; }
+    }
     // Ensure edit modal
     if (!document.getElementById('bv-edit-modal')) {
         const m = document.createElement('div');
@@ -6261,6 +6276,25 @@ function renderDocs() {
 
     renderFooter(filtered.length, 1, 1);
 }
+
+let _dcRefocus = false;
+let _dcSearchTimer = null;
+
+function _dcApplySearch(value) {
+    STATE.search = value.trim();
+    const top = document.getElementById('search-input');
+    if (top && top.value !== value) top.value = value;
+    STATE.page = 1;
+    _dcRefocus = true;
+    renderDocs();
+}
+
+window._dcSetSearch = function (value) {
+    clearTimeout(_dcSearchTimer);
+    _dcSearchTimer = setTimeout(() => _dcApplySearch(value), 120);
+};
+
+window._dcClearSearch = function () { clearTimeout(_dcSearchTimer); _dcApplySearch(''); };
 
 window._dcGoPage = function (p) { _dcPage = p; renderDocs(); };
 

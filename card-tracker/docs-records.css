@@ -4,7 +4,7 @@
     font-size: 9px; font-weight: 600; color: #60a5fa; background: rgba(96,165,250,0.12);
     vertical-align: middle; font-family: 'Inter', sans-serif;
 }
-.dc-hl { background: rgba(250,204,21,0.85); color: #111; border-radius: 2px; padding: 0 1px; }
+.dc-hl { background: rgba(250, 204, 21, 0.28); color: #fef08a; border-radius: 2px; padding: 0 2px; }
 
 /* Row action buttons */
 .dc-actions { gap: 8px !important; flex-wrap: wrap; justify-content: flex-end; }
@@ -75,3 +75,29 @@
     padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
 }
 .dc-bulk-prev-row b { color: #e2e4ea; }
+
+/* Toolbar: Import + Search */
+.dc-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 8px; }
+.dc-toolbar-sp { flex: 1; }
+.dc-import-btn {
+    height: 32px; padding: 0 14px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;
+    color: #bfdbfe; background: rgba(59,130,246,0.18); border: 1px solid #3b82f6; border-radius: 6px; cursor: pointer;
+    font-family: inherit; transition: background 0.12s, color 0.12s;
+}
+.dc-import-btn:hover { background: #3b82f6; color: #fff; }
+.dc-search-wrap { position: relative; display: inline-flex; align-items: center; min-width: 260px; width: 320px; max-width: 100%; }
+.dc-search-ico { position: absolute; left: 10px; color: #6b7088; pointer-events: none; }
+.dc-search {
+    width: 100%; height: 32px; padding: 0 30px 0 32px; font-size: 13px; color: #f3f4f6; background: #181a22;
+    border: 1px solid #343846; border-radius: 6px; outline: none; font-family: inherit; transition: border-color 0.12s, box-shadow 0.12s;
+}
+.dc-search::placeholder { color: #6b7088; }
+.dc-search:focus { border-color: #5b8def; box-shadow: 0 0 0 2px rgba(91,141,239,0.2); }
+.dc-search-clear {
+    position: absolute; right: 6px; width: 20px; height: 20px; line-height: 18px; padding: 0; border: 0; border-radius: 50%;
+    background: transparent; color: #8a8ea6; font-size: 16px; cursor: pointer; display: none;
+}
+.dc-search-clear:hover { background: #2a2d38; color: #fff; }
+.dc-search-wrap.has-text .dc-search-clear { display: block; }
+.dc-count { font-size: 12px; color: #fef08a; }
+.dc-count b { color: #fff; }

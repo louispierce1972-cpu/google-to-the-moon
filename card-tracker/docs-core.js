@@ -119,7 +119,7 @@
     function matches(r, query) {
         const q = String(query || '').trim().toLowerCase();
         if (!q) return true;
-        return [r.firstName, r.lastName, r.street, r.city, r.state, r.zip, r.dob]
+        return [r.firstName, r.lastName, r.street, r.apartment, r.city, r.state, r.zip, r.dob]
             .some(v => String(v || '').toLowerCase().includes(q))
             || (String(r.firstName || '') + ' ' + String(r.lastName || '')).toLowerCase().includes(q);
     }

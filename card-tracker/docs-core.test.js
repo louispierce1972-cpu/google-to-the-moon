@@ -84,6 +84,7 @@ test('matches searches all fields', () => {
     assert.ok(D.matches(r, 'riverdale'));
     assert.ok(D.matches(r, '30274'));
     assert.ok(D.matches(r, '02/13'));
+    assert.ok(D.matches(r, 'apt c'));
     assert.ok(!D.matches(r, 'zzz'));
 });
 
