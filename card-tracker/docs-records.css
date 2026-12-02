@@ -1,0 +1,47 @@
+/* Documents tab: age badge, Show Full Data drawer, search highlight, bulk modal */
+.dc-age {
+    display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 8px;
+    font-size: 9px; font-weight: 600; color: #60a5fa; background: rgba(96,165,250,0.12);
+    vertical-align: middle; font-family: 'Inter', sans-serif;
+}
+.dc-hl { background: rgba(250,204,21,0.85); color: #111; border-radius: 2px; padding: 0 1px; }
+
+.dc-btn-full { color: #60a5fa; border-color: rgba(96,165,250,0.2); }
+.dc-btn-full:hover, .dc-btn-full.on { background: rgba(96,165,250,0.1); }
+.dc-btn[disabled] { opacity: 0.4; cursor: default; }
+
+.dc-drawer { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.22s ease; }
+.dc-drawer.open { grid-template-rows: 1fr; }
+.dc-drawer-inner { overflow: hidden; min-height: 0; }
+.dc-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px;
+    padding: 8px 0 2px 24px;
+}
+.dc-field-pair { display: grid; grid-template-columns: 2fr 1fr; gap: 6px; }
+.dc-field {
+    position: relative; cursor: pointer; padding: 5px 8px; border-radius: 4px;
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+    display: flex; flex-direction: column; gap: 1px; min-width: 0; transition: border-color 0.12s, background 0.12s;
+}
+.dc-field:hover { border-color: rgba(96,165,250,0.4); background: rgba(96,165,250,0.06); }
+.dc-field-label { font-size: 8px; text-transform: uppercase; letter-spacing: 0.5px; color: #636780; }
+.dc-field-val { font-size: 11px; color: #e2e4ea; font-family: 'JetBrains Mono', monospace; overflow-wrap: anywhere; }
+.dc-field-ok {
+    position: absolute; top: 4px; right: 6px; font-size: 9px; font-weight: 700; color: #22c55e;
+    opacity: 0; transition: opacity 0.15s; pointer-events: none;
+}
+.dc-field.copied { border-color: rgba(34,197,94,0.6); background: rgba(34,197,94,0.08); }
+.dc-field.copied .dc-field-ok { opacity: 1; }
+
+.dc-pager {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    padding: 6px; font-size: 11px; color: #636780;
+}
+
+.dc-bulk-modal { max-width: 720px; width: 92vw; }
+.dc-bulk-preview { margin-top: 6px; max-height: 140px; overflow: auto; }
+.dc-bulk-prev-row {
+    font-size: 10px; color: #8a8ea6; font-family: 'JetBrains Mono', monospace;
+    padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.dc-bulk-prev-row b { color: #e2e4ea; }

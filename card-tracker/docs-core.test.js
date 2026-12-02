@@ -1,0 +1,97 @@
+// Unit tests for docs-core.js. Run: node docs-core.test.js
+'use strict';
+const assert = require('assert');
+const D = require('./docs-core.js');
+
+let passed = 0;
+function test(name, fn) {
+    try { fn(); passed++; console.log('  ok  ' + name); }
+    catch (e) { console.error('FAIL  ' + name + '\n' + e.stack); process.exitCode = 1; }
+}
+
+const SAMPLE = `11.
+name: I-SHA-YAR BA-NATH
+surname: YASHARAHLA
+address: 647 BRIAR HILL LN APT C, RIVERDALE, GA 30274-1513
+dob: 02/13/2004
+557661123456789012|02|27|855
+12.
+name: JOHN
+surname: DOE
+address: 57 Main St, Austin, TX 73301
+dob: 01/05/1990
+5576611234567890
+`;
+
+test('splits records and drops card lines', () => {
+    const recs = D.parseBulk(SAMPLE);
+    assert.strictEqual(recs.length, 2);
+    assert.ok(!JSON.stringify(recs).includes('557661'));
+});
+
+test('extracts all fields, zip 5 digits, apt split', () => {
+    const r = D.parseBulk(SAMPLE)[0];
+    assert.strictEqual(r.firstName, 'I-SHA-YAR BA-NATH');
+    assert.strictEqual(r.lastName, 'YASHARAHLA');
+    assert.strictEqual(r.street, '647 BRIAR HILL LN');
+    assert.strictEqual(r.apartment, 'APT C');
+    assert.strictEqual(r.city, 'RIVERDALE');
+    assert.strictEqual(r.state, 'GA');
+    assert.strictEqual(r.zip, '30274');
+    assert.strictEqual(r.dob, '02/13/2004');
+    assert.strictEqual(D.formatAddress(r), '647 BRIAR HILL LN APT C, RIVERDALE, GA 30274');
+});
+
+test('no apartment leaves empty', () => {
+    assert.strictEqual(D.parseBulk(SAMPLE)[1].apartment, '');
+});
+
+test('splits by repeated name: without numbering', () => {
+    const t = 'name: A\nsurname: B\ndob: 01/01/2000\nname: C\nsurname: D\ndob: 02/02/2001';
+    assert.strictEqual(D.parseBulk(t).length, 2);
+});
+
+test('apt variants and separate comma unit', () => {
+    assert.strictEqual(D.splitStreet('10 Elm St Unit 4B').apartment, 'Unit 4B');
+    assert.strictEqual(D.splitStreet('10 Elm St #12').apartment, '#12');
+    assert.strictEqual(D.splitStreet('10 Elm St, Suite 9').street, '10 Elm St');
+});
+
+test('age from dob', () => {
+    const now = new Date(2026, 11, 2);
+    assert.strictEqual(D.calcAge('02/13/2004', now), 22);
+    assert.strictEqual(D.calcAge('12/02/2004', now), 22);
+    assert.strictEqual(D.calcAge('12/03/2004', now), 21);
+    assert.strictEqual(D.calcAge('garbage', now), null);
+});
+
+test('changeHouseNumber only changes leading number', () => {
+    for (let i = 0; i < 200; i++) {
+        const out = D.changeHouseNumber('647 BRIAR HILL LN');
+        assert.ok(/^\d+ BRIAR HILL LN$/.test(out));
+        assert.notStrictEqual(out, '647 BRIAR HILL LN');
+    }
+    assert.strictEqual(D.changeHouseNumber('NO NUMBER ST'), null);
+});
+
+test('highlight escapes html and marks match', () => {
+    assert.strictEqual(D.highlight('A<B> JOHN', 'john'), 'A&lt;B&gt; <mark class="dc-hl">JOHN</mark>');
+    assert.strictEqual(D.highlight('abc', ''), 'abc');
+});
+
+test('matches searches all fields', () => {
+    const r = D.parseBulk(SAMPLE)[0];
+    assert.ok(D.matches(r, 'riverdale'));
+    assert.ok(D.matches(r, '30274'));
+    assert.ok(D.matches(r, '02/13'));
+    assert.ok(!D.matches(r, 'zzz'));
+});
+
+test('normalizeRecord upgrades legacy record', () => {
+    const r = D.normalizeRecord({ id: '1', name: 'A', surname: 'B', address: '5 Oak Ave Apt 2, Miami, FL 33101', dob: '01.08.1977' });
+    assert.strictEqual(r.street, '5 Oak Ave');
+    assert.strictEqual(r.apartment, 'Apt 2');
+    assert.strictEqual(r.zip, '33101');
+});
+
+console.log(passed + ' tests passed');

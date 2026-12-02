@@ -6125,63 +6125,120 @@ window._toggleAllCardsDrawer = function () { };
 // Documents drawer removed — no expand on click
 window._toggleDocDrawer = function () { };
 
+// ── Documents tab (contact directory) ──
+// Parsing / address / age / highlight logic lives in docs-core.js (DocsCore).
+const _DC_PAGE_SIZE = 50;       // rows per page when the list is large
+const _DC_PAGINATE_OVER = 100;  // paginate only above this many rows
+let _dcPage = 1;
+let _dcLastQuery = '';
+const _dcExpanded = new Set();
+
+function _dcUpgradeRecords() {
+    const list = STATE.docRecords || [];
+    if (list.some(r => r.firstName === undefined || r.street === undefined)) {
+        STATE.docRecords = list.map(r => DocsCore.normalizeRecord(r));
+    }
+    return STATE.docRecords;
+}
+
+function _dcFiltered() {
+    const q = (STATE.search || '').trim();
+    return _dcUpgradeRecords().filter(r => DocsCore.matches(r, q));
+}
+
+function _dcUpdate(id, patch) {
+    STATE.docRecords = (STATE.docRecords || []).map(r => (r.id === id ? { ...r, ...patch } : r));
+}
+
+function _dcFieldBox(label, value) {
+    const v = value || '';
+    const shown = v === '' ? '\u2014' : DocsCore.escapeHtml(v);
+    return `<div class="dc-field" data-copy="${DocsCore.escapeHtml(v)}" onclick="event.stopPropagation();_dcCopyField(this)" title="Click to copy">
+        <span class="dc-field-label">${label}</span><span class="dc-field-val">${shown}</span><span class="dc-field-ok">Copied</span></div>`;
+}
+
+function _dcRowHtml(r, q) {
+    const H = (t) => DocsCore.highlight(t, q);
+    const age = DocsCore.calcAge(r.dob);
+    const stV = r.status === 'verified' ? '' : 'bv-off';
+    const stS = r.status === 'suspended' ? '' : 'bv-off';
+    const open = _dcExpanded.has(r.id);
+    const altStreet = r.genStreet || '';
+    const altLine = altStreet ? DocsCore.formatAddress(r, altStreet) : '';
+    const line1 = [r.street, r.apartment].filter(Boolean);
+    const addrHtml = [H(line1.join(' ')), r.city ? H(r.city) : '', [r.state ? H(r.state) : '', r.zip ? H(r.zip) : ''].filter(Boolean).join(' ')]
+        .filter(Boolean).join(', ');
+    const sel = _selectedCards.has(r.id);
+    const eid = DocsCore.escapeHtml(r.id);
+    return `
+    <div class="dc-card ${sel ? 'dc-selected' : ''} ${open ? 'dc-open' : ''}" data-id="${eid}" onclick="_uniRowClick(event,'${eid}','docs')">
+        <div class="dc-main">
+            <input type="checkbox" class="row-select-cb" data-card-id="${eid}" ${sel ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleCardSelect('${eid}',this.checked)">
+            <div class="dc-info">
+                <div class="dc-name">${H(r.firstName)} ${H(r.lastName)}${age !== null ? ` <span class="dc-age">${age} y.o.</span>` : ''}</div>
+                <div class="dc-addr">${addrHtml}</div>
+                ${altLine ? `<div class="dc-gen-addr"><span class="dc-gen-tag">ALT</span> ${DocsCore.escapeHtml(altLine)} <span class="dc-copy-mini" data-copy="${DocsCore.escapeHtml(altLine)}" onclick="event.stopPropagation();_dcCopyText(this.dataset.copy)">&#x2398;</span></div>` : ''}
+                <div class="dc-dob">DOB: ${H(r.dob)}</div>
+            </div>
+            <div class="dc-actions">
+                <span class="bv-s bv-sa ${stV}" onclick="event.stopPropagation();_dcSetStatus('${eid}','verified')" title="Doc Verified">V</span>
+                <span class="bv-s bv-sd ${stS}" onclick="event.stopPropagation();_dcSetStatus('${eid}','suspended')" title="Suspended">S</span>
+                <button class="dc-btn dc-btn-full ${open ? 'on' : ''}" onclick="event.stopPropagation();_dcToggleFull('${eid}')">${open ? 'Hide Full Data' : 'Show Full Data'}</button>
+                <button class="dc-btn" onclick="event.stopPropagation();_dcCopy('${eid}')" title="Copy">Copy</button>
+                <button class="dc-btn" onclick="event.stopPropagation();_dcToNotes('${eid}')" title="Send to Notes">Notes</button>
+                <button class="dc-btn dc-btn-gen" onclick="event.stopPropagation();_dcGenAddr('${eid}')" title="Generate Alt Address">Gen Addr</button>
+                <button class="dc-btn dc-btn-del" onclick="event.stopPropagation();_dcDelete('${eid}')" title="Delete">&#x2715;</button>
+            </div>
+        </div>
+        <div class="dc-drawer ${open ? 'open' : ''}"><div class="dc-drawer-inner"><div class="dc-grid">
+            ${_dcFieldBox('First Name', r.firstName)}
+            ${_dcFieldBox('Last Name', r.lastName)}
+            ${_dcFieldBox('Street Address', altStreet || r.street)}
+            ${_dcFieldBox('Apt / Suite', r.apartment)}
+            ${_dcFieldBox('City', r.city)}
+            ${_dcFieldBox('State', r.state)}
+            ${_dcFieldBox('Zip Code', r.zip)}
+            <div class="dc-field-pair">${_dcFieldBox('DOB', r.dob)}${_dcFieldBox('Age', age === null ? '' : String(age))}</div>
+        </div></div></div>
+    </div>`;
+}
+
 function renderDocs() {
     const area = document.getElementById('content-area');
-    const recs = STATE.docRecords || [];
+    const all = _dcUpgradeRecords();
+    const q = (STATE.search || '').trim();
+    if (q !== _dcLastQuery) { _dcLastQuery = q; _dcPage = 1; }
+    const filtered = _dcFiltered();
 
-    const verified = recs.filter(r => r.status === 'verified').length;
-    const suspended = recs.filter(r => r.status === 'suspended').length;
-    const total = recs.length;
+    const verified = all.filter(r => r.status === 'verified').length;
+    const suspended = all.filter(r => r.status === 'suspended').length;
 
-    let cardsHtml = '';
-    recs.forEach((r, i) => {
-        const stV = r.status === 'verified' ? '' : 'bv-off';
-        const stS = r.status === 'suspended' ? '' : 'bv-off';
-        const genAddr = r.genAddress || '';
+    const paginate = filtered.length > _DC_PAGINATE_OVER;
+    const pages = paginate ? Math.ceil(filtered.length / _DC_PAGE_SIZE) : 1;
+    if (_dcPage > pages) _dcPage = pages;
+    if (_dcPage < 1) _dcPage = 1;
+    const visible = paginate ? filtered.slice((_dcPage - 1) * _DC_PAGE_SIZE, _dcPage * _DC_PAGE_SIZE) : filtered;
+    const rowsHtml = visible.map(r => _dcRowHtml(r, q)).join('');
 
-        cardsHtml += `
-        <div class="dc-card ${_selectedCards.has(r.id) ? 'dc-selected' : ''}" data-idx="${i}" data-id="${r.id}" onclick="_uniRowClick(event,'${r.id}','docs')">
-            <div class="dc-main">
-                <input type="checkbox" class="row-select-cb" data-card-id="${r.id}" ${_selectedCards.has(r.id) ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleCardSelect('${r.id}',this.checked)"><div class="dc-info">
-                    <div class="dc-name">${r.name} ${r.surname}</div>
-                    <div class="dc-addr">${r.address}</div>
-                    ${genAddr ? `<div class="dc-gen-addr"><span class="dc-gen-tag">ALT</span> ${genAddr} <span class="dc-copy-mini" onclick="_dcCopyText('${genAddr.replace(/'/g, "\\'")}')">&#x2398;</span></div>` : ''}
-                    <div class="dc-dob">DOB: ${r.dob}</div>
-                </div>
-                <div class="dc-actions">
-                    <span class="bv-s bv-sa ${stV}" onclick="_dcSetStatus(${i},'verified')" title="Doc Verified">V</span>
-                    <span class="bv-s bv-sd ${stS}" onclick="_dcSetStatus(${i},'suspended')" title="Suspended">S</span>
-                    <button class="dc-btn" onclick="_dcCopy(${i})" title="Copy">Copy</button>
-                    <button class="dc-btn" onclick="_dcToNotes(${i})" title="Send to Notes">Notes</button>
-                    <button class="dc-btn dc-btn-gen" onclick="_dcGenAddr(${i})" title="Generate Alt Address">Gen Addr</button>
-                    <button class="dc-btn dc-btn-del" onclick="_dcDelete(${i})" title="Delete">&#x2715;</button>
-                </div>
-            </div>
-        </div>`;
-    });
+    const pager = paginate ? `
+        <div class="dc-pager">
+            <button class="dc-btn" ${_dcPage <= 1 ? 'disabled' : ''} onclick="_dcGoPage(${_dcPage - 1})">&lsaquo; Prev</button>
+            <span>Page ${_dcPage} / ${pages} &middot; ${filtered.length} records</span>
+            <button class="dc-btn" ${_dcPage >= pages ? 'disabled' : ''} onclick="_dcGoPage(${_dcPage + 1})">Next &rsaquo;</button>
+        </div>` : '';
 
     area.innerHTML = `
         <div class="bv-bar">
             <span class="bv-pill"><span class="bv-s bv-sa">V</span> Verified <b>${verified}</b></span>
             <span class="bv-pill"><span class="bv-s bv-sd">S</span> Suspended <b>${suspended}</b></span>
-            <span class="bv-pill">TOTAL <b>${total}</b></span>
+            <span class="bv-pill">TOTAL <b>${all.length}</b></span>
+            ${q ? `<span class="bv-pill">MATCHED <b>${filtered.length}</b></span>` : ''}
             <label class="bulk-check" style="margin-left:auto"><input type="checkbox" id="select-all-cb" onchange="toggleSelectAll(this.checked)"></label><button class="dc-btn" onclick="_dcCopyAll()">Copy All</button>
-            <button class="bv-ib" onclick="_dcOpenImport()">+ Import</button>
+            <button class="bv-ib" onclick="openDocBulkModal()">+ Import</button>
         </div>
-        <div id="dc-import-panel" class="bv-ip" style="display:none">
-            <textarea id="dc-import-text" class="bv-ita" placeholder="Paste docs...\n1.\nName: ALEJANDRO\nSurname: CAVALIERE\nAddress: 123 Main St, City, FL 12345\nDOB: 01.08.1977" rows="6"></textarea>
-            <div class="bv-ia">
-                <span id="dc-import-count" class="bv-ic">0 detected</span>
-                <button class="bv-ig" onclick="_dcDoImport()">IMPORT</button>
-                <button class="bv-icl" onclick="document.getElementById('dc-import-panel').style.display='none'">Cancel</button>
-            </div>
-        </div>
-        <div class="dc-list">${cardsHtml || '<div class="dc-empty">No documents yet. Click + Import to add.</div>'}</div>`;
-
-    const ta = document.getElementById('dc-import-text');
-    if (ta) ta.addEventListener('input', () => {
-        document.getElementById('dc-import-count').textContent = _dcParse(ta.value).length + ' detected';
-    });
+        ${pager}
+        <div class="dc-list">${rowsHtml || `<div class="dc-empty">${q ? 'No matches.' : 'No documents yet. Click + Add to paste records.'}</div>`}</div>
+        ${pager}`;
 
     // Ensure edit modal
     if (!document.getElementById('bv-edit-modal')) {
@@ -6191,89 +6248,146 @@ function renderDocs() {
         m.addEventListener('click', (e) => { if (e.target === m) m.style.display = 'none'; });
     }
 
-    renderFooter(total, 1, 1);
+    // The Documents list filters + highlights inline, so hide the global dropdown that would cover it
+    const dd = document.getElementById('global-search-results');
+    if (dd) dd.classList.add('hidden');
+
+    renderFooter(filtered.length, 1, 1);
 }
 
-// ── Documents parser ──
-function _dcParse(text) {
-    const records = [];
-    const blocks = text.split(/(?:^|\n)\s*\d+\.\s*\n/);
-    blocks.forEach(block => {
-        if (!block.trim()) return;
-        const nameM = block.match(/Name\s*:\s*(.+)/i);
-        const surnM = block.match(/Surname\s*:\s*(.+)/i);
-        const addrM = block.match(/Address\s*:\s*(.+)/i);
-        const dobM = block.match(/DOB\s*:\s*(.+)/i);
-        if (nameM || surnM) {
-            records.push({
-                name: (nameM ? nameM[1].trim() : ''),
-                surname: (surnM ? surnM[1].trim() : ''),
-                address: (addrM ? addrM[1].trim() : ''),
-                dob: (dobM ? dobM[1].trim() : ''),
-            });
-        }
-    });
-    return records;
+window._dcGoPage = function (p) { _dcPage = p; renderDocs(); };
+
+window._dcToggleFull = function (id) {
+    if (_dcExpanded.has(id)) _dcExpanded.delete(id); else _dcExpanded.add(id);
+    const card = document.querySelector(`.dc-card[data-id="${CSS.escape(id)}"]`);
+    if (!card) { renderDocs(); return; }
+    const open = _dcExpanded.has(id);
+    card.classList.toggle('dc-open', open);
+    const drawer = card.querySelector('.dc-drawer');
+    if (drawer) drawer.classList.toggle('open', open);
+    const btn = card.querySelector('.dc-btn-full');
+    if (btn) { btn.classList.toggle('on', open); btn.textContent = open ? 'Hide Full Data' : 'Show Full Data'; }
+};
+
+function _dcClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+    return Promise.reject(new Error('clipboard unavailable'));
 }
+
+window._dcCopyField = function (el) {
+    const v = el.dataset.copy || '';
+    if (!v) return;
+    _dcClipboard(v).then(() => {
+        el.classList.add('copied');
+        setTimeout(() => el.classList.remove('copied'), 900);
+    }).catch(() => toast('Copy failed', 'error'));
+};
+
+// ── Bulk add modal ──
+function _dcEnsureBulkModal() {
+    let ov = document.getElementById('dc-bulk-overlay');
+    if (ov) return ov;
+    ov = document.createElement('div');
+    ov.id = 'dc-bulk-overlay';
+    ov.className = 'modal-overlay hidden';
+    ov.innerHTML = `
+        <div class="modal dc-bulk-modal">
+            <div class="modal-header">
+                <h3>ADD DOCUMENTS</h3>
+                <p class="modal-subtitle">Paste 1&ndash;1000+ raw records. Card lines are discarded automatically.</p>
+                <button class="modal-close" id="dc-bulk-close">&#x2715;</button>
+            </div>
+            <div class="modal-body">
+                <textarea id="dc-bulk-text" class="list-textarea" rows="12" spellcheck="false"
+                    placeholder="name: JOHN&#10;surname: DOE&#10;address: 647 BRIAR HILL LN APT C, RIVERDALE, GA 30274-1513&#10;dob: 02/13/2004&#10;&#10;name: ..."></textarea>
+                <div class="list-info"><span id="dc-bulk-count" class="list-count-badge">Parsed 0 records</span></div>
+                <div id="dc-bulk-preview" class="dc-bulk-preview"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" id="dc-bulk-cancel">Cancel</button>
+                <button class="btn-primary" id="dc-bulk-save">Save</button>
+            </div>
+        </div>`;
+    document.body.appendChild(ov);
+    const close = () => ov.classList.add('hidden');
+    ov.querySelector('#dc-bulk-close').addEventListener('click', close);
+    ov.querySelector('#dc-bulk-cancel').addEventListener('click', close);
+    ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(); });
+    let timer = null;
+    ov.querySelector('#dc-bulk-text').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(_dcBulkPreview, 200); });
+    ov.querySelector('#dc-bulk-save').addEventListener('click', _dcBulkSave);
+    return ov;
+}
+
+window.openDocBulkModal = function () {
+    const ov = _dcEnsureBulkModal();
+    ov.classList.remove('hidden');
+    ov.querySelector('#dc-bulk-text').value = '';
+    _dcBulkPreview();
+    setTimeout(() => ov.querySelector('#dc-bulk-text').focus(), 50);
+};
+
+function _dcBulkPreview() {
+    const text = document.getElementById('dc-bulk-text').value;
+    const parsed = DocsCore.parseBulk(text);
+    const badge = document.getElementById('dc-bulk-count');
+    badge.textContent = `Parsed ${parsed.length} records`;
+    badge.classList.toggle('has-cards', parsed.length > 0);
+    document.getElementById('dc-bulk-preview').innerHTML = parsed.slice(0, 5).map(p =>
+        `<div class="dc-bulk-prev-row"><b>${DocsCore.escapeHtml(p.firstName)} ${DocsCore.escapeHtml(p.lastName)}</b> &middot; ${DocsCore.escapeHtml(DocsCore.formatAddress(p))} &middot; ${DocsCore.escapeHtml(p.dob)}</div>`
+    ).join('') + (parsed.length > 5 ? `<div class="dc-bulk-prev-row">&hellip; and ${parsed.length - 5} more</div>` : '');
+}
+
+function _dcBulkSave() {
+    const parsed = DocsCore.parseBulk(document.getElementById('dc-bulk-text').value);
+    if (parsed.length === 0) { toast('No records detected', 'error'); return; }
+    const added = parsed.map(p => ({ id: genId(), ...DocsCore.toStored(p), status: '', genAddress: '', date: todayStr() }));
+    STATE.docRecords = [...(STATE.docRecords || []), ...added];
+    save();
+    document.getElementById('dc-bulk-overlay').classList.add('hidden');
+    renderDocs();
+    toast(`${added.length} records imported`, 'success');
+}
+
+// Kept for the "+ Import" call sites / legacy callers
+window._dcOpenImport = window.openDocBulkModal;
 
 // ── Documents actions ──
-window._dcOpenImport = function () {
-    const p = document.getElementById('dc-import-panel');
-    if (p) { p.style.display = p.style.display === 'none' ? 'block' : 'none'; if (p.style.display === 'block') document.getElementById('dc-import-text').focus(); }
-};
-
-window._dcDoImport = function () {
-    const text = document.getElementById('dc-import-text').value;
-    const parsed = _dcParse(text);
-    if (parsed.length === 0) { toast('No records detected', 'error'); return; }
-    parsed.forEach(r => {
-        STATE.docRecords.push({
-            id: genId(), name: r.name, surname: r.surname,
-            address: r.address, dob: r.dob,
-            status: '', genAddress: '', date: todayStr()
-        });
-    });
-    save();
-    document.getElementById('dc-import-text').value = '';
-    document.getElementById('dc-import-panel').style.display = 'none';
-    renderDocs();
-    toast(`${parsed.length} records imported`, 'success');
-};
-
-window._dcSetStatus = function (idx, status) {
-    const r = STATE.docRecords[idx];
+window._dcSetStatus = function (id, status) {
+    const r = (STATE.docRecords || []).find(x => x.id === id);
     if (!r) return;
-    r.status = r.status === status ? '' : status;
+    _dcUpdate(id, { status: r.status === status ? '' : status });
     save(); renderDocs();
 };
 
-window._dcCopy = function (idx) {
-    const r = STATE.docRecords[idx];
+function _dcCopyText_(r) {
+    const alt = r.genStreet ? DocsCore.formatAddress(r, r.genStreet) : (r.genAddress || '');
+    return `Name: ${r.firstName}\nSurname: ${r.lastName}\nAddress: ${DocsCore.formatAddress(r)}\nDOB: ${r.dob}${alt ? '\nAlt Address: ' + alt : ''}`;
+}
+
+window._dcCopy = function (id) {
+    const r = (STATE.docRecords || []).find(x => x.id === id);
     if (!r) return;
-    const text = `Name: ${r.name}\nSurname: ${r.surname}\nAddress: ${r.address}\nDOB: ${r.dob}${r.genAddress ? '\nAlt Address: ' + r.genAddress : ''}`;
-    navigator.clipboard.writeText(text);
-    toast('Copied', 'success');
+    _dcClipboard(_dcCopyText_(r)).then(() => toast('Copied', 'success')).catch(() => toast('Copy failed', 'error'));
 };
 
 window._dcCopyText = function (text) {
-    navigator.clipboard.writeText(text);
-    toast('Address copied', 'success');
+    _dcClipboard(text).then(() => toast('Address copied', 'success')).catch(() => toast('Copy failed', 'error'));
 };
 
 window._dcCopyAll = function () {
-    const text = STATE.docRecords.map((r, i) => `${i + 1}.\nName: ${r.name}\nSurname: ${r.surname}\nAddress: ${r.address}\nDOB: ${r.dob}${r.genAddress ? '\nAlt Address: ' + r.genAddress : ''}`).join('\n\n');
-    navigator.clipboard.writeText(text);
-    toast(`${STATE.docRecords.length} records copied`, 'success');
+    const list = _dcFiltered();
+    const text = list.map((r, i) => `${i + 1}.\n${_dcCopyText_(r)}`).join('\n\n');
+    _dcClipboard(text).then(() => toast(`${list.length} records copied`, 'success')).catch(() => toast('Copy failed', 'error'));
 };
 
-window._dcToNotes = function (idx) {
-    const r = STATE.docRecords[idx];
+window._dcToNotes = function (id) {
+    const r = (STATE.docRecords || []).find(x => x.id === id);
     if (!r) return;
-    const content = `Name: ${r.name}\nSurname: ${r.surname}\nAddress: ${r.address}\nDOB: ${r.dob}${r.genAddress ? '\nAlt Address: ' + r.genAddress : ''}`;
     const newTab = {
         id: 'tab-' + Date.now(),
-        title: `${r.name} ${r.surname}`,
-        content: content.replace(/\n/g, '<br>'),
+        title: `${r.firstName} ${r.lastName}`,
+        content: _dcCopyText_(r).replace(/\n/g, '<br>'),
         pinned: false, tag: null,
         created: Date.now(), scrollPos: 0,
         exportSource: 'Documents'
@@ -6284,23 +6398,21 @@ window._dcToNotes = function (idx) {
     toast('Sent to Notes', 'success');
 };
 
-window._dcGenAddr = function (idx) {
-    const r = STATE.docRecords[idx];
-    if (!r || !r.address) return;
-    const m = r.address.match(/^(\d+)\s+(.+)/);
-    if (!m) { toast('Cannot parse address number', 'error'); return; }
-    const origNum = parseInt(m[1]);
-    const delta = Math.floor(Math.random() * 11) + 5;
-    const dir = Math.random() > 0.5 ? 1 : -1;
-    const newNum = Math.max(1, origNum + delta * dir);
-    r.genAddress = newNum + ' ' + m[2];
+// Gen Addr: changes ONLY the leading house number of the street.
+window._dcGenAddr = function (id) {
+    const r = (STATE.docRecords || []).find(x => x.id === id);
+    if (!r) return;
+    const alt = DocsCore.changeHouseNumber(r.street);
+    if (!alt) { toast('Cannot parse house number', 'error'); return; }
+    _dcUpdate(id, { genStreet: alt, genAddress: DocsCore.formatAddress(r, alt) });
     save(); renderDocs();
     toast('Alt address generated', 'success');
 };
 
-window._dcDelete = function (idx) {
+window._dcDelete = function (id) {
     _bvShowConfirm('Delete this record?', () => {
-        STATE.docRecords.splice(idx, 1);
+        STATE.docRecords = (STATE.docRecords || []).filter(r => r.id !== id);
+        _dcExpanded.delete(id);
         save(); renderDocs();
         toast('Record deleted', 'success');
     });
@@ -8554,7 +8666,7 @@ const _addCardBtnEl = document.getElementById('add-card-btn');
 if (_addCardBtnEl) _addCardBtnEl.addEventListener('click', () => {
     // (translated)
     if (STATE.currentView === 'docs' || STATE.currentView === 'global-docs') {
-        openDocModal();
+        openDocBulkModal();
         // (translated)
     } else if (STATE.currentView === 'all-cards') {
         openAddCardOnlyModal();
