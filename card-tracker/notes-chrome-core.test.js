@@ -1,0 +1,135 @@
+// Unit tests for notes-chrome-core.js. Run: node notes-chrome-core.test.js
+'use strict';
+const assert = require('assert');
+const C = require('./notes-chrome-core.js');
+
+let passed = 0;
+function test(name, fn) {
+    try { fn(); passed++; console.log('  ok  ' + name); }
+    catch (e) { console.error('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
+}
+const tab = (id, extra = {}) => ({ id, title: id, content: 'x', created: 1, ...extra });
+const ids = l => l.map(t => t.id);
+
+test('barOrder: open only, pinned first, stable', () => {
+    const l = [tab('a'), tab('b', { pinned: true }), tab('c', { open: false }), tab('d'), tab('e', { pinned: true })];
+    assert.deepStrictEqual(ids(C.barOrder(l)), ['b', 'e', 'a', 'd']);
+});
+
+test('reorder: before / after inside a group', () => {
+    const l = [tab('a'), tab('b'), tab('c')];
+    assert.deepStrictEqual(ids(C.reorder(l, 'c', 'a', false)), ['c', 'a', 'b']);
+    assert.deepStrictEqual(ids(C.reorder(l, 'a', 'c', true)), ['b', 'c', 'a']);
+    assert.deepStrictEqual(ids(C.reorder(l, 'a', 'b', false)), ['a', 'b', 'c']);
+});
+
+test('reorder: refuses to cross the pinned boundary and does not mutate', () => {
+    const l = [tab('p', { pinned: true }), tab('a'), tab('b')];
+    const snapshot = JSON.stringify(l);
+    assert.strictEqual(C.reorder(l, 'a', 'p', false), l);
+    assert.strictEqual(C.reorder(l, 'a', 'a', true), l);
+    C.reorder(l, 'b', 'a', false);
+    assert.strictEqual(JSON.stringify(l), snapshot);
+});
+
+test('togglePin: lands after the pinned group; unpin goes right after it too', () => {
+    let l = [tab('p', { pinned: true }), tab('a'), tab('b'), tab('c')];
+    l = C.togglePin(l, 'c');
+    assert.deepStrictEqual(ids(C.barOrder(l)), ['p', 'c', 'a', 'b']);
+    assert.ok(l.find(t => t.id === 'c').pinned);
+    l = C.togglePin(l, 'p');
+    assert.deepStrictEqual(ids(C.barOrder(l)), ['c', 'p', 'a', 'b']);
+    assert.ok(!l.find(t => t.id === 'p').pinned);
+});
+
+test('togglePin: pinning a closed tab opens it', () => {
+    const l = C.togglePin([tab('a', { open: false })], 'a');
+    assert.strictEqual(l[0].open, true);
+});
+
+test('closeSets: others/left/right skip pinned tabs', () => {
+    const l = [tab('p', { pinned: true }), tab('a'), tab('b'), tab('c'), tab('z', { open: false })];
+    const s = C.closeSets(l, 'b');
+    assert.deepStrictEqual(s.others, ['a', 'c']);
+    assert.deepStrictEqual(s.left, ['a']);
+    assert.deepStrictEqual(s.right, ['c']);
+    assert.deepStrictEqual(C.closeSets(l, 'p').left, []);
+    assert.deepStrictEqual(C.closeSets(l, 'nope'), { others: [], left: [], right: [] });
+});
+
+test('nextActive: right neighbour, then left, else empty', () => {
+    const l = [tab('a'), tab('b'), tab('c')];
+    assert.strictEqual(C.nextActive(l, ['b'], 'b'), 'c');
+    assert.strictEqual(C.nextActive(l, ['c'], 'c'), 'b');
+    assert.strictEqual(C.nextActive(l, ['b', 'c'], 'b'), 'a');
+    assert.strictEqual(C.nextActive(l, ['a', 'b', 'c'], 'b'), '');
+    assert.strictEqual(C.nextActive(l, ['a'], 'b'), 'b');
+});
+
+test('applyClose: empty unnamed tabs are deleted, others only hidden', () => {
+    const l = [tab('a', { content: '<div><br></div>' }), tab('b'), tab('c', { content: '', customName: 'Todo' }), tab('d')];
+    const out = C.applyClose(l, ['a', 'b', 'c']);
+    assert.deepStrictEqual(ids(out), ['b', 'c', 'd']);
+    assert.strictEqual(out[0].open, false);
+    assert.strictEqual(out[1].open, false);
+    assert.strictEqual(out[2].open, undefined);
+});
+
+test('isEmpty: images and text count as content', () => {
+    assert.ok(C.isEmpty({ content: '' }));
+    assert.ok(C.isEmpty({ content: '<div>&nbsp;</div>' }));
+    assert.ok(!C.isEmpty({ content: '<img src="x">' }));
+    assert.ok(!C.isEmpty({ content: '4111111111111111' }));
+});
+
+test('groupByFolder: newest first, unknown folder falls back to root', () => {
+    const l = [tab('a', { folderId: 'f1', created: 1 }), tab('b', { folderId: 'f1', created: 5 }),
+        tab('c', { created: 3 }), tab('d', { folderId: 'gone', created: 9 })];
+    const g = C.groupByFolder(l, ['f1', 'f2']);
+    assert.deepStrictEqual(ids(g.groups.get('f1')), ['b', 'a']);
+    assert.deepStrictEqual(ids(g.groups.get('f2')), []);
+    assert.deepStrictEqual(ids(g.root), ['d', 'c']);
+});
+
+test('setFolder: assigns and clears, mirrors the name', () => {
+    const l = [tab('a'), tab('b')];
+    const f = { id: 'f1', name: 'Canada' };
+    const moved = C.setFolder(l, ['a'], f);
+    assert.strictEqual(moved[0].folderId, 'f1');
+    assert.strictEqual(moved[0].folderName, 'Canada');
+    assert.strictEqual(l[0].folderId, undefined);
+    const back = C.setFolder(moved, ['a'], null);
+    assert.strictEqual(back[0].folderId, null);
+    assert.strictEqual(back[1].folderId, undefined);
+});
+
+test('migrateArchived: archived → closed + Archive folder; others untouched', () => {
+    const l = [tab('a', { status: 'archived' }), tab('b', { status: 'used' }), tab('c', { status: 'archived', folderId: 'x' })];
+    const r = C.migrateArchived(l, { id: 'fld-archive', name: 'Archive' });
+    assert.strictEqual(r.changed, 1);
+    assert.deepStrictEqual([r.tabs[0].open, r.tabs[0].folderId, r.tabs[0].status], [false, 'fld-archive', 'active']);
+    assert.strictEqual(r.tabs[1], l[1]);
+    assert.strictEqual(r.tabs[2], l[2]);
+});
+
+test('missingFolders: recreates unknown folders once, by mirrored name', () => {
+    const l = [tab('a', { folderId: 'f9', folderName: 'Visa' }), tab('b', { folderId: 'f9' }), tab('c', { folderId: 'f1' }), tab('d')];
+    const m = C.missingFolders(l, [{ id: 'f1', name: 'One' }]);
+    assert.strictEqual(m.length, 1);
+    assert.deepStrictEqual([m[0].id, m[0].name], ['f9', 'Visa']);
+    assert.strictEqual(C.missingFolders([tab('x', { folderId: 'q' })], [])[0].name, 'Folder');
+});
+
+test('normalize: creates a tab when empty, fixes bad active, opens the active tab', () => {
+    const blank = () => tab('new', { content: '' });
+    let r = C.normalize([], '', blank);
+    assert.deepStrictEqual([ids(r.tabs), r.active], [['new'], 'new']);
+    r = C.normalize([tab('a'), tab('b')], 'zzz', blank);
+    assert.strictEqual(r.active, 'a');
+    r = C.normalize([tab('a', { open: false }), tab('b', { open: false })], 'b', blank);
+    assert.strictEqual(r.active, 'b');
+    assert.strictEqual(r.tabs.find(t => t.id === 'b').open, true);
+    assert.strictEqual(r.tabs.find(t => t.id === 'a').open, false);
+});
+
+console.log(`\n${passed} passed${process.exitCode ? ' — with FAILURES' : ''}`);

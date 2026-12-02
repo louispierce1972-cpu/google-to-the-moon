@@ -6150,11 +6150,14 @@ function _dcUpdate(id, patch) {
     STATE.docRecords = (STATE.docRecords || []).map(r => (r.id === id ? { ...r, ...patch } : r));
 }
 
-function _dcFieldBox(label, value) {
+function _dcFieldBox(label, value, opts) {
+    const o = opts || {};
     const v = value || '';
-    const shown = v === '' ? '\u2014' : DocsCore.escapeHtml(v);
-    return `<div class="dc-field" data-copy="${DocsCore.escapeHtml(v)}" onclick="event.stopPropagation();_dcCopyField(this)" title="Click to copy">
-        <span class="dc-field-label">${label}</span><span class="dc-field-val">${shown}</span><span class="dc-field-ok">Copied</span></div>`;
+    const shown = v === '' ? '\u2014' : DocsCore.escapeHtml(o.display || v);
+    return `<div class="dc-field${o.alt ? ' alt' : ''}${v === '' ? ' empty' : ''}" data-copy="${DocsCore.escapeHtml(v)}" onclick="event.stopPropagation();_dcCopyField(this)" title="Click to copy">
+        <span class="dc-field-label">${label}</span>
+        <span class="dc-field-val">${shown}</span>
+        <span class="dc-field-ico" aria-hidden="true">&#x2398;</span><span class="dc-field-ok">Copied</span></div>`;
 }
 
 function _dcRowHtml(r, q) {
@@ -6191,14 +6194,18 @@ function _dcRowHtml(r, q) {
             </div>
         </div>
         <div class="dc-drawer ${open ? 'open' : ''}"><div class="dc-drawer-inner"><div class="dc-grid">
-            ${_dcFieldBox('First Name', r.firstName)}
-            ${_dcFieldBox('Last Name', r.lastName)}
-            ${_dcFieldBox('Street Address', altStreet || r.street)}
-            ${_dcFieldBox('Apt / Suite', r.apartment)}
-            ${_dcFieldBox('City', r.city)}
-            ${_dcFieldBox('State', r.state)}
-            ${_dcFieldBox('Zip Code', r.zip)}
-            <div class="dc-field-pair">${_dcFieldBox('DOB', r.dob)}${_dcFieldBox('Age', age === null ? '' : String(age))}</div>
+            <div class="dc-card-sub">
+                <div class="dc-sub-title">Identity</div>
+                ${_dcFieldBox('First Name', r.firstName)}
+                ${_dcFieldBox('Last Name', r.lastName)}
+                <div class="dc-row-2">${_dcFieldBox('Date of Birth', r.dob)}${_dcFieldBox('Age', age === null ? '' : String(age), { display: age === null ? '' : age + ' y.o.' })}</div>
+            </div>
+            <div class="dc-card-sub">
+                <div class="dc-sub-title">Address${altStreet ? ' <span class="dc-alt-chip">ALT active</span>' : ''}</div>
+                ${_dcFieldBox('Street Address', altStreet || r.street, { alt: !!altStreet })}
+                ${_dcFieldBox('Apt / Suite', r.apartment)}
+                <div class="dc-row-3">${_dcFieldBox('City', r.city)}${_dcFieldBox('State', r.state)}${_dcFieldBox('ZIP', r.zip)}</div>
+            </div>
         </div></div></div>
     </div>`;
 }
@@ -6531,9 +6538,10 @@ function _wireLinePinClicks(container) {
 function renderNotes() {
     const area = document.getElementById('content-area');
 
-    // Notes organizer: migration (once, with backup) + change tracking. Never deletes tabs.
-    const _org = typeof NotesOrg !== 'undefined' ? NotesOrg : null;
-    if (_org) _org.prepare();
+    // Notes chrome: one-time upgrade + consistency (never deletes tabs).
+    const _nc = window.NotesChrome;
+    if (!_nc) { area.innerHTML = '<div style="padding:24px;color:#f87171">Notes module failed to load (notes-chrome.js)</div>'; return; }
+    _nc.prepare();
     const activeTab = _getActiveNoteTab();
     if (!activeTab) return;
     if (!activeTab.pinnedLines) activeTab.pinnedLines = [];
@@ -6549,163 +6557,23 @@ function renderNotes() {
     const lineCount = plainText.split('\n').length || 1;
     const lineNumsHTML = _buildLineNumsHTML(lineCount, activeTab.pinnedLines);
 
-    // Sort: pinned tabs first (archived tabs live only in the sidebar Archive folder)
-    const barTabs = _org ? _org.tabBarTabs(tabs) : tabs;
-    const sortedTabs = [...barTabs].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
-    const _escT = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-    // Tab bar
-    let tabsHTML = sortedTabs.map(t => {
-        const isActive = t.id === STATE.notesActiveTab;
-        const pinIcon = t.pinned ? '<span class="nt-pin-icon">📌</span>' : '';
-        const closeTitle = _org ? 'Move to Archive' : 'Close';
-        return `<button class="nt-tab ${isActive ? 'active' : ''} ${t.pinned ? 'nt-pinned' : ''} ${t.status === 'used' ? 'nt-used' : ''}" data-tab="${t.id}" ondblclick="_ntStartRename('${t.id}')">
-            ${pinIcon}<span class="nt-tab-title" data-tab="${t.id}">${_escT(t.title)}</span><span class="nt-tab-edit" onclick="event.stopPropagation();_ntStartRename('${t.id}')" title="Rename">✏️</span>
-            ${tabs.length > 1 ? `<span class="nt-tab-close" data-tab="${t.id}" title="${closeTitle}">×</span>` : ''}
-        </button>`;
-    }).join('');
-    tabsHTML += `<button class="nt-new-tab" id="nt-new-tab" title="New tab">+</button>`;
-
-    const _countCards = (content) => {
-        if (!content) return 0;
-        const plain = content.replace(/<br\s*\/?>/gi, '\n').replace(/<\/div><div/gi, '\n').replace(/<[^>]+>/g, '');
-        return (plain.match(/\d{13,19}/g) || []).length;
-    };
-
-    // ── Sidebar item list (full, for the drawer) — legacy fallback if notes-org.js is missing ──
-    const sidebarItemsHTML = _org ? '' : tabs.map(t => {
-        const isActive = t.id === STATE.notesActiveTab;
-        const cardCount = _countCards(t.content);
-        const srcBadge = t.exportSource ? `<span class="nt-meta-source" title="From ${t.exportSource}">${t.exportSource}</span>` : '';
-        return `<div class="nt-sidebar-item ${isActive ? 'active' : ''}" data-tab="${t.id}">
-            <span class="nt-sidebar-item-title" data-tab="${t.id}">${t.title}</span>
-            <span class="nt-sidebar-item-meta">${srcBadge}${cardCount > 0 ? `<span class="nt-meta-cards">💳${cardCount}</span>` : ''}</span>
-            <div class="nt-sidebar-actions"><button class="nt-sidebar-act-btn" onclick="event.stopPropagation();_ntStartRename('${t.id}')" title="Rename">✏️</button><button class="nt-sidebar-act-btn ${t.pinned ? 'active' : ''}" onclick="event.stopPropagation();_ntTogglePin('${t.id}')" title="${t.pinned ? 'Unpin' : 'Pin'}">${t.pinned ? '📌' : '📍'}</button>${tabs.length > 1 ? `<button class="nt-sidebar-act-btn nt-sidebar-act-del" onclick="event.stopPropagation();_ntDeleteTab('${t.id}')" title="Delete">🗑️</button>` : ''}</div>
-        </div>`;
-    }).join('');
-
     area.innerHTML = `
-        <!-- Sidebar overlay (backdrop) -->
-        <div class="nt-sidebar-overlay" id="nt-sidebar-overlay"></div>
-
-        <!-- Sidebar drawer -->
-        <div class="nt-sidebar" id="nt-sidebar">${_org ? _org.sidebarHtml() : `
-            <div class="nt-sidebar-header">
-                <span class="nt-sidebar-title">📝 All Tabs (${tabs.length})</span>
-                <button class="nt-sidebar-close" id="nt-sidebar-close">×</button>
-            </div>
-            <div class="nt-sidebar-new">
-                <button class="nt-sidebar-new-btn" id="nt-sidebar-new-btn">+ New Tab</button>
-            </div>
-            <div class="nt-sidebar-list" id="nt-sidebar-list">${sidebarItemsHTML}</div>`}
-        </div>
-
         <div class="notes-container">
-            <div class="nt-tab-bar">
-                <div class="nt-tabs-scroll">
-                    <!-- Sidebar toggle -->
-                    <button class="nt-sidebar-toggle" id="nt-sidebar-open" title="All tabs: folders, search, cleanup">☰ Tabs</button>
-                    ${tabsHTML}
+            <div class="ntc-layout ${_nc.panelClass()}" id="ntc-layout">
+                ${_nc.panelHtml()}
+                <div class="ntc-main">
+                    ${_nc.barHtml()}
+                    <div class="notes-editor-wrap">
+                        <div class="notes-line-numbers" id="notes-line-nums">${lineNumsHTML}</div>
+                        <div class="notes-editor" id="notes-editor" contenteditable="true" spellcheck="false" style="font-size:${STATE.notesFontSize}px" data-placeholder="Write notes..."></div>
+                    </div>
+                    <div class="notes-status-bar">
+                        <span class="notes-saved-info">${lineCount} lines</span>
+                    </div>
                 </div>
-                <div class="nt-toolbar-right">
-                    ${_org ? _org.toolbarHtml(activeTab) : ''}
-                    <button class="nt-tool-btn" id="notes-pin-btn" title="Pin/Unpin tab">📌 PIN</button>
-                    <button class="nt-tool-btn" id="notes-rename-btn" title="Rename tab">RENAME</button>
-                    <button class="nt-tool-btn" id="notes-clear-btn" title="Clear current tab">CLEAR</button>
-                    <button class="nt-tool-btn" id="notes-save-btn">SAVE</button>
-                </div>
-            </div>
-            ${_org ? _org.quickBarHtml() : ''}
-            <div class="notes-editor-wrap">
-                <div class="notes-line-numbers" id="notes-line-nums">${lineNumsHTML}</div>
-                <div class="notes-editor" id="notes-editor" contenteditable="true" spellcheck="false" style="font-size:${STATE.notesFontSize}px" data-placeholder="Write notes..."></div>
-            </div>
-            <div class="notes-status-bar">
-                <span class="notes-saved-info">${lineCount} lines</span>
             </div>
         </div>
     `;
-
-    const sidebar = document.getElementById('nt-sidebar');
-    const overlay = document.getElementById('nt-sidebar-overlay');
-    const openSidebar = () => { sidebar.classList.add('open'); overlay.classList.add('open'); };
-    const closeSidebar = () => { sidebar.classList.remove('open'); overlay.classList.remove('open'); };
-
-    document.getElementById('nt-sidebar-open')?.addEventListener('click', openSidebar);
-    document.getElementById('nt-sidebar-close')?.addEventListener('click', closeSidebar);
-    overlay?.addEventListener('click', closeSidebar);
-
-    // ── Sidebar: switch tab ──
-    document.querySelectorAll('.nt-sidebar-item').forEach(item => {
-        item.addEventListener('click', (e) => {
-            if (e.target.classList.contains('nt-sidebar-item-close')) return;
-            _saveActiveTab();
-            STATE.notesActiveTab = item.dataset.tab;
-            save();
-            closeSidebar();
-            renderNotes();
-        });
-    });
-
-    // ── Sidebar: close tab ──
-    document.querySelectorAll('.nt-sidebar-item-close').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const tabId = btn.dataset.tab;
-            if (STATE.notesTabs.length <= 1) return;
-            STATE.notesTabs = STATE.notesTabs.filter(t => t.id !== tabId);
-            if (STATE.notesActiveTab === tabId) STATE.notesActiveTab = STATE.notesTabs[0]?.id || '';
-            save();
-            closeSidebar();
-            renderNotes();
-        });
-    });
-
-    // ── Sidebar: new tab ──
-    const _createNewTab = () => {
-        _saveActiveTab();
-        const newTab = {
-            id: 'tab-' + Date.now(),
-            title: 'Tab ' + (STATE.notesTabs.length + 1),
-            content: '', pinned: false, tag: null, folder: 'manual',
-            created: Date.now(), scrollPos: 0
-        };
-        STATE.notesTabs = [newTab, ...STATE.notesTabs];
-        STATE.notesActiveTab = newTab.id;
-        save();
-        closeSidebar();
-        renderNotes();
-    };
-    document.getElementById('nt-sidebar-new-btn')?.addEventListener('click', _createNewTab);
-
-    // ── Sidebar: pin tab ──
-    document.querySelectorAll('.nt-sidebar-pin').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const tabId = btn.dataset.tab;
-            const tab = STATE.notesTabs.find(t => t.id === tabId);
-            if (tab) { tab.pinned = !tab.pinned; save(); renderNotes(); }
-        });
-    });
-
-    // ── Pin button in toolbar ──
-    document.getElementById('notes-pin-btn')?.addEventListener('click', () => {
-        const tab = _getActiveNoteTab();
-        if (tab) { tab.pinned = !tab.pinned; save(); renderNotes(); }
-    });
-
-    // ── Rename button in toolbar ──
-    document.getElementById('notes-rename-btn')?.addEventListener('click', () => {
-        _ntStartRename(STATE.notesActiveTab);
-    });
-
-    // ── Double-click tab title to rename ──
-    area.querySelectorAll('.nt-tab-title').forEach(el => {
-        el.addEventListener('dblclick', (e) => {
-            e.stopPropagation();
-            _ntStartRename(el.dataset.tab);
-        });
-    });
 
     // ── Set initial content into editor AFTER HTML is in DOM ──
     const editor = document.getElementById('notes-editor');
@@ -7049,7 +6917,7 @@ function renderNotes() {
             _notesSaveTimer = setTimeout(() => {
                 _saveActiveTab();
                 if (si) si.textContent = newLineCount + ' lines';
-            }, 600);
+            }, 250);
         });
 
         editor.addEventListener('scroll', () => {
@@ -7064,73 +6932,6 @@ function renderNotes() {
         }
 
     }
-
-    // ── Tab bar: switch tab ──
-    area.querySelectorAll('.nt-tab').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            if (e.target.classList.contains('nt-tab-close')) return;
-            _saveActiveTab();
-            STATE.notesActiveTab = btn.dataset.tab;
-            save();
-            renderNotes();
-        });
-    });
-
-    // ── Tab bar: close tab ──
-    area.querySelectorAll('.nt-tab-close').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const tabId = btn.dataset.tab;
-            if (STATE.notesTabs.length <= 1) return;
-            if (_org) {
-                // × moves the tab to Archive (restorable) instead of deleting it
-                _saveActiveTab();
-                STATE.notesTabs = STATE.notesTabs.map(t => (t.id === tabId ? { ...t, status: 'archived', pinned: false } : t));
-                if (STATE.notesActiveTab === tabId) {
-                    STATE.notesActiveTab = (STATE.notesTabs.find(t => t.status !== 'archived') || STATE.notesTabs[0]).id;
-                }
-                save();
-                renderNotes();
-                toast('Tab moved to Archive', 'info');
-                return;
-            }
-            STATE.notesTabs = STATE.notesTabs.filter(t => t.id !== tabId);
-            if (STATE.notesActiveTab === tabId) STATE.notesActiveTab = STATE.notesTabs[0]?.id || '';
-            save();
-            renderNotes();
-        });
-    });
-
-    // ── Tab rename on double-click ──
-    area.querySelectorAll('.nt-tab-title').forEach(span => {
-        span.addEventListener('dblclick', (e) => {
-            e.stopPropagation();
-            const tabId = span.dataset.tab;
-            const tab = STATE.notesTabs.find(t => t.id === tabId);
-            if (!tab) return;
-            span.contentEditable = 'true';
-            span.focus();
-            const range = document.createRange();
-            range.selectNodeContents(span);
-            const sel = window.getSelection();
-            sel.removeAllRanges();
-            sel.addRange(range);
-            const finish = () => {
-                span.contentEditable = 'false';
-                const newName = span.textContent.trim();
-                if (newName && newName !== tab.title) { tab.title = newName; tab.customName = newName; save(); }
-                span.textContent = tab.title;
-            };
-            span.addEventListener('blur', finish, { once: true });
-            span.addEventListener('keydown', (ev) => {
-                if (ev.key === 'Enter') { ev.preventDefault(); span.blur(); }
-                if (ev.key === 'Escape') { span.textContent = tab.title; span.blur(); }
-            });
-        });
-    });
-
-    // ── New tab (+ button in tab bar) ──
-    document.getElementById('nt-new-tab')?.addEventListener('click', _createNewTab);
 
     // ── Toolbar ──
     document.getElementById('notes-save-btn')?.addEventListener('click', _saveAllTabs);
@@ -7193,8 +6994,8 @@ function renderNotes() {
         }
     });
 
-    // ── Notes organizer: sidebar folders, search, cleanup, quick inserts ──
-    if (_org) { _org.wire(); _org.afterRender(); }
+    // ── Notes chrome: tab bar, journal panel, drag & drop, context menus ──
+    _nc.wire(); _nc.afterRender();
 }
 
 function renderFooter(count, page, totalPages) {
