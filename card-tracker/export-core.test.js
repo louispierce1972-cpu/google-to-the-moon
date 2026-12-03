@@ -9,45 +9,36 @@ function test(name, fn) {
     catch (e) { console.error('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
 }
 
-test('toCsv: escapes commas, quotes, and newlines', () => {
-    const csv = E.toCsv(['A', 'B'], [['hello, world', 'say "hi"\nline2']]);
-    assert.strictEqual(csv, 'A,B\r\n"hello, world","say ""hi""\nline2"');
-});
-
-test('minicToRows: flattens profiles and cards with total charged', () => {
+test('minicToTxt: formats profiles, cards, status, amounts, and notes', () => {
     const tabs = [{ id: 'main', name: 'Main' }];
     const profiles = [{
         id: 'p1', tab: 'main', name: 'Prof 1', date: '03.12.26',
-        cards: [{ number: '4242424242424242', exp: '09/28', cvv: '123', status: 'ok', amounts: ['10', '5.5'], note: 'good', date: '03.12.26' }],
+        cards: [{ number: '4242424242424242', exp: '09/28', cvv: '123', status: 'ok', amounts: ['10', '5.5'], note: 'good' }],
     }];
-    const rows = E.minicToRows(profiles, tabs);
-    assert.strictEqual(rows.length, 1);
-    assert.strictEqual(rows[0][0], 'Main');
-    assert.strictEqual(rows[0][1], 'Prof 1');
-    assert.strictEqual(rows[0][5], 'ok');
-    assert.strictEqual(rows[0][7], '15.50');
+    const txt = E.minicToTxt(profiles, tabs);
+    assert.ok(txt.includes('[Main] Prof 1 (03.12.26)'));
+    assert.ok(txt.includes('4242424242424242 09/28 123 [OK] | $10, $5.5 - good'));
 });
 
-test('notesToMarkdown: groups by folder and strips HTML tags cleanly', () => {
+test('notesToTxt: includes folder tag and strips HTML tags cleanly', () => {
     const folders = [{ id: 'f1', name: 'Canada' }];
     const tabs = [
         { id: 't1', title: 'CA Batch', folderId: 'f1', content: '4111<div>5555</div>' },
         { id: 't2', title: 'Root Note', folderId: null, content: 'hello<br>world' },
     ];
-    const md = E.notesToMarkdown(tabs, folders);
-    assert.ok(md.includes('## Canada'));
-    assert.ok(md.includes('### CA Batch'));
-    assert.ok(md.includes('4111\n5555'));
-    assert.ok(md.includes('## Unfiled'));
-    assert.ok(md.includes('hello\nworld'));
+    const txt = E.notesToTxt(tabs, folders);
+    assert.ok(txt.includes('=== [Canada] CA Batch ==='));
+    assert.ok(txt.includes('4111\n5555'));
+    assert.ok(txt.includes('=== Root Note ==='));
+    assert.ok(txt.includes('hello\nworld'));
 });
 
-test('docsToRows: maps document records safely', () => {
-    const rows = E.docsToRows([{ fullName: 'John Doe', address: '123 Main', city: 'LA', state: 'CA', zip: '90001', country: 'US', verified: true }]);
-    assert.strictEqual(rows.length, 1);
-    assert.strictEqual(rows[0][0], 'John Doe');
-    assert.strictEqual(rows[0][6], 'US');
-    assert.strictEqual(rows[0][7], 'yes');
+test('docsToTxt & projectToTxt: formats documents and full project text', () => {
+    const docs = [{ fullName: 'John Doe', address: '123 Main', city: 'LA', state: 'CA', zip: '90001', country: 'US' }];
+    assert.ok(E.docsToTxt(docs).includes('John Doe'));
+    const all = E.projectToTxt({ docs, workspace: [{ name: 'Acc1', card: '4111', amount: '15' }] });
+    assert.ok(all.includes('# WORKSPACE'));
+    assert.ok(all.includes('# DOCUMENTS'));
 });
 
 console.log(`\n${passed} passed${process.exitCode ? ' — with FAILURES' : ''}`);

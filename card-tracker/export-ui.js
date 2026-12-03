@@ -118,13 +118,18 @@
                 countries: st.countries || [],
                 settings: st.settings || {},
             };
+            if (format === 'txt') {
+                const txt = E.projectToTxt(payload);
+                if (!txt.trim()) return emptyNotice('Project');
+                return downloadFile(`card-tracker-all-${ts}.txt`, txt, 'text/plain;charset=utf-8');
+            }
             return jsonDl('card-tracker-all', payload);
         }
 
         if (target === 'workspace') {
             const recs = getWorkspaceRecords();
             if (!recs.length) return emptyNotice('Workspace');
-            if (format === 'csv') return downloadFile(`workspace-${ts}.csv`, '\uFEFF' + E.toCsv(E.WORKSPACE_HEADERS, E.workspaceToRows(recs)), 'text/csv;charset=utf-8');
+            if (format === 'txt') return downloadFile(`workspace-${ts}.txt`, E.workspaceToTxt(recs), 'text/plain;charset=utf-8');
             return jsonDl('workspace', { exportedAt: new Date().toISOString(), count: recs.length, records: recs });
         }
 
@@ -132,14 +137,13 @@
             const d = getMinicData(target === 'minic-current');
             const totalCards = d.profiles.reduce((s, p) => s + (p.cards?.length || 0), 0);
             if (!d.profiles.length && !totalCards) return emptyNotice('Minic');
-            if (format === 'csv') return downloadFile(`${d.label}-${ts}.csv`, '\uFEFF' + E.toCsv(E.MINIC_HEADERS, E.minicToRows(d.profiles, d.tabs)), 'text/csv;charset=utf-8');
+            if (format === 'txt') return downloadFile(`${d.label}-${ts}.txt`, E.minicToTxt(d.profiles, d.tabs), 'text/plain;charset=utf-8');
             return jsonDl(d.label, { exportedAt: new Date().toISOString(), tabs: d.tabs, profiles: d.profiles });
         }
 
         if (target === 'documents-current' || target === 'documents-all') {
             const d = getDocsData(target === 'documents-current');
             if (!d.docs.length) return emptyNotice('Documents');
-            if (format === 'csv') return downloadFile(`${d.label}-${ts}.csv`, '\uFEFF' + E.toCsv(E.DOCS_HEADERS, E.docsToRows(d.docs)), 'text/csv;charset=utf-8');
             if (format === 'txt') return downloadFile(`${d.label}-${ts}.txt`, E.docsToTxt(d.docs), 'text/plain;charset=utf-8');
             return jsonDl(d.label, { exportedAt: new Date().toISOString(), count: d.docs.length, docs: d.docs });
         }
@@ -148,15 +152,14 @@
             const d = getNotesData(target.replace('notes-', ''));
             if (!d.tabs.length) return emptyNotice('Notes');
             if (target === 'notes-current' && !E.plainHtml(d.tabs[0].content) && format !== 'json') return emptyNotice('Current note');
-            if (format === 'md') return downloadFile(`${d.label}-${ts}.md`, E.notesToMarkdown(d.tabs, d.folders), 'text/markdown;charset=utf-8');
-            if (format === 'txt') return downloadFile(`${d.label}-${ts}.txt`, E.notesToTxt(d.tabs), 'text/plain;charset=utf-8');
+            if (format === 'txt') return downloadFile(`${d.label}-${ts}.txt`, E.notesToTxt(d.tabs, d.folders), 'text/plain;charset=utf-8');
             return jsonDl(d.label, { exportedAt: new Date().toISOString(), folders: d.folders, notes: d.tabs });
         }
 
         if (target === 'bin-db') {
             const merchants = (typeof STATE !== 'undefined' && STATE.binDbMerchants) || readJson('ct_bin_db_merchants', []);
             if (!merchants.length) return emptyNotice('BIN Database');
-            if (format === 'csv') return downloadFile(`bin-database-${ts}.csv`, '\uFEFF' + E.toCsv(E.BINDB_HEADERS, E.binDbToRows(merchants)), 'text/csv;charset=utf-8');
+            if (format === 'txt') return downloadFile(`bin-database-${ts}.txt`, E.binDbToTxt(merchants), 'text/plain;charset=utf-8');
             return jsonDl('bin-database', { exportedAt: new Date().toISOString(), merchants });
         }
 
@@ -257,41 +260,44 @@
 
     function currentViewSection() {
         const view = typeof STATE !== 'undefined' ? STATE.currentView : 'all-cards';
+        const fmts = [['txt', 'TXT'], ['json', 'JSON']];
         const map = {
-            'all-cards': { label: 'Current: Workspace', target: 'workspace', formats: [['csv', 'CSV'], ['json', 'JSON']] },
-            'minic-bins': { label: 'Current: Minic (active tab)', target: 'minic-current', formats: [['csv', 'CSV'], ['json', 'JSON']] },
-            'global-docs': { label: 'Current: Documents', target: 'documents-current', formats: [['csv', 'CSV'], ['txt', 'TXT'], ['json', 'JSON']] },
-            'notes': { label: 'Current: Active Note', target: 'notes-current', formats: [['md', 'MD'], ['txt', 'TXT'], ['json', 'JSON']] },
-            'bin-db-view': { label: 'Current: BIN Database', target: 'bin-db', formats: [['csv', 'CSV'], ['json', 'JSON']] },
-            'prompts': { label: 'Current: Prompts', target: 'prompts', formats: [['txt', 'TXT'], ['json', 'JSON']] },
+            'all-cards': { label: 'Current: Workspace', target: 'workspace', formats: fmts },
+            'minic-bins': { label: 'Current: Minic (active tab)', target: 'minic-current', formats: fmts },
+            'global-docs': { label: 'Current: Documents', target: 'documents-current', formats: fmts },
+            'notes': { label: 'Current: Active Note', target: 'notes-current', formats: fmts },
+            'bin-db-view': { label: 'Current: BIN Database', target: 'bin-db', formats: fmts },
+            'prompts': { label: 'Current: Prompts', target: 'prompts', formats: fmts },
         };
         return map[view] || null;
     }
 
     function globalSections() {
         const cur = currentViewSection();
+        const fmts = [['txt', 'TXT'], ['json', 'JSON']];
         const sections = [];
         if (cur) sections.push({ heading: 'Active Tab', rows: [cur] });
         sections.push({
             heading: 'Export Scope',
             rows: [
-                { label: 'Whole Project', target: 'all', format: 'json' },
-                { label: 'Workspace', target: 'workspace', formats: [['csv', 'CSV'], ['json', 'JSON']] },
-                { label: 'Minic (all tabs)', target: 'minic-all', formats: [['csv', 'CSV'], ['json', 'JSON']] },
-                { label: 'Documents', target: 'documents-all', formats: [['csv', 'CSV'], ['txt', 'TXT'], ['json', 'JSON']] },
-                { label: 'Notes (all)', target: 'notes-all', formats: [['md', 'MD'], ['txt', 'TXT'], ['json', 'JSON']] },
+                { label: 'Whole Project', target: 'all', formats: fmts },
+                { label: 'Workspace', target: 'workspace', formats: fmts },
+                { label: 'Minic (all tabs)', target: 'minic-all', formats: fmts },
+                { label: 'Documents', target: 'documents-all', formats: fmts },
+                { label: 'Notes (all)', target: 'notes-all', formats: fmts },
             ],
         });
         return sections;
     }
 
     function localSections(scope) {
+        const fmts = [['txt', 'TXT'], ['json', 'JSON']];
         if (scope === 'minic') {
             return [{
                 heading: 'Minic Export',
                 rows: [
-                    { label: 'Current tab / filter', target: 'minic-current', formats: [['csv', 'CSV'], ['json', 'JSON']] },
-                    { label: 'All Minic tabs', target: 'minic-all', formats: [['csv', 'CSV'], ['json', 'JSON']] },
+                    { label: 'Current tab / filter', target: 'minic-current', formats: fmts },
+                    { label: 'All Minic tabs', target: 'minic-all', formats: fmts },
                 ],
             }];
         }
@@ -300,9 +306,9 @@
             return [{
                 heading: 'Notes Export',
                 rows: [
-                    { label: 'Current note', target: 'notes-current', formats: [['md', 'MD'], ['txt', 'TXT'], ['json', 'JSON']] },
-                    ...(hasFolder ? [{ label: 'Current folder', target: 'notes-scope', formats: [['md', 'MD'], ['txt', 'TXT'], ['json', 'JSON']] }] : []),
-                    { label: 'All Notes', target: 'notes-all', formats: [['md', 'MD'], ['txt', 'TXT'], ['json', 'JSON']] },
+                    { label: 'Current note', target: 'notes-current', formats: fmts },
+                    ...(hasFolder ? [{ label: 'Current folder', target: 'notes-scope', formats: fmts }] : []),
+                    { label: 'All Notes', target: 'notes-all', formats: fmts },
                 ],
             }];
         }
@@ -310,15 +316,15 @@
             return [{
                 heading: 'Documents Export',
                 rows: [
-                    { label: 'Current / filtered', target: 'documents-current', formats: [['csv', 'CSV'], ['txt', 'TXT'], ['json', 'JSON']] },
-                    { label: 'All Documents', target: 'documents-all', formats: [['csv', 'CSV'], ['txt', 'TXT'], ['json', 'JSON']] },
+                    { label: 'Current / filtered', target: 'documents-current', formats: fmts },
+                    { label: 'All Documents', target: 'documents-all', formats: fmts },
                 ],
             }];
         }
         if (scope === 'workspace') {
             return [{
                 heading: 'Workspace Export',
-                rows: [{ label: 'Workspace records', target: 'workspace', formats: [['csv', 'CSV'], ['json', 'JSON']] }],
+                rows: [{ label: 'Workspace records', target: 'workspace', formats: fmts }],
             }];
         }
         return globalSections();
