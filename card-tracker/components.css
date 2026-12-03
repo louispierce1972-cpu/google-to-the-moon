@@ -1,0 +1,91 @@
+/* =====================================================================
+   COMPONENTS — reusable UI primitives built only on tokens.css.
+     .btn / .btn--ghost / .btn--primary / .btn--sm
+     .pill  (+ .pill--wait|ok|fail|nocode, .is-on)
+     .chip
+     .num   (tabular figures)
+     .is-hidden
+   ===================================================================== */
+
+/* ---------- Buttons ---------- */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-1);
+    height: var(--ctl-h);
+    padding: 0 var(--sp-3);
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: var(--fs-12);
+    font-weight: var(--fw-medium);
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: none;
+    transition: background 120ms, border-color 120ms, color 120ms;
+}
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.btn--ghost { background: transparent; border-color: var(--border); color: var(--text); }
+.btn--ghost:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-hover); }
+
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn--primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+.btn--sm { height: var(--ctl-h-sm); padding: 0 var(--sp-2); font-size: var(--fs-11); }
+
+/* ---------- Status pill ---------- */
+.pill {
+    --pill-c: var(--st-all);
+    --pill-bg: transparent;
+    --pill-line: var(--border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--pill-min-w);
+    height: var(--pill-h);
+    padding: 0 var(--sp-1);
+    border-radius: var(--r-xs);
+    border: 1px solid var(--pill-line);
+    background: var(--pill-bg);
+    color: var(--pill-c);
+    font-family: var(--font-sans);
+    font-size: var(--fs-11);
+    font-weight: var(--fw-semi);
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 120ms, border-color 120ms, color 120ms;
+}
+.pill--wait   { --pill-c: var(--st-wait);   --pill-tint: var(--st-wait-bg);   --pill-line: var(--st-wait-line); }
+.pill--ok     { --pill-c: var(--st-ok);     --pill-tint: var(--st-ok-bg);     --pill-line: var(--st-ok-line); }
+.pill--fail   { --pill-c: var(--st-fail);   --pill-tint: var(--st-fail-bg);   --pill-line: var(--st-fail-line); }
+.pill--nocode { --pill-c: var(--st-nocode); --pill-tint: var(--st-nocode-bg); --pill-line: var(--st-nocode-line); }
+.pill:hover { background: var(--pill-tint, var(--surface-hover)); }
+.pill.is-on { background: var(--pill-c); border-color: var(--pill-c); color: var(--on-accent); }
+
+/* ---------- Chip (amounts, small values) ---------- */
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-1);
+    height: var(--pill-h);
+    padding: 0 var(--sp-2);
+    border-radius: var(--r-xs);
+    border: 1px solid var(--green-line);
+    background: var(--green-bg);
+    color: var(--green);
+    font-size: var(--fs-12);
+    font-weight: var(--fw-semi);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* ---------- Helpers ---------- */
+.num { font-variant-numeric: tabular-nums; }
+.is-hidden { display: none !important; }

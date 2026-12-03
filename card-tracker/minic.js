@@ -109,11 +109,11 @@
 
     function statsHtml(cards, filter) {
         const n = C.countStatuses(cards);
-        const pill = (id, label, count, color) =>
-            `<button class="mn-pill ${filter === id ? 'on' : ''}" style="--c:${color}" onclick="_mcFilter('${id}')"><span>${label}</span><b>${count}</b></button>`;
+        const pill = (id, label, count) =>
+            `<button class="mn-pill mn-pill--${id} ${filter === id ? 'on' : ''}" onclick="_mcFilter('${id}')"><span>${label}</span><b class="num">${count}</b></button>`;
         return '<div class="mn-stats">'
-            + pill('all', 'ALL', n.all, '#e2e8f0')
-            + STATUSES.map(s => pill(s.id, s.label, n[s.id], s.color)).join('')
+            + pill('all', 'ALL', n.all)
+            + STATUSES.map(s => pill(s.id, s.label, n[s.id])).join('')
             + (n.rate === null ? '' : `<div class="mn-rate" title="OK / (OK + FAIL + NO CODE)"><span>Success</span><b>${n.rate}%</b></div>`)
             + '</div>';
     }
@@ -121,14 +121,14 @@
     function toolbarHtml(activeTab, names) {
         const move = activeTab !== 'main' ? '<button id="mn-move-main" class="mn-btn" onclick="_mcMoveToMain()">📥 Move to Main</button>' : '';
         return `<div class="mn-toolbar">
-            <button id="mn-add-toggle" class="mn-btn mn-btn-primary" onclick="_mnToggleAdd()">+ Add cards</button>
+            <button id="mn-add-toggle" class="mn-btn btn btn--ghost" onclick="_mnToggleAdd()">+ Add cards</button>
             ${move}
             <div class="mn-search-box">
                 <span id="mn-found" class="mn-found"></span>
                 <input id="mn-search" class="mn-search" type="text" autocomplete="off" placeholder="Search: profile, BIN, last4..." value="${esc(ui.search)}" oninput="_mnSearch(this.value)">
             </div>
         </div>
-        <div id="mn-add-panel" class="mn-add" style="display:${ui.addOpen ? 'block' : 'none'}">
+        <div id="mn-add-panel" class="mn-add ${ui.addOpen ? '' : 'is-hidden'}">
             <label class="mn-lbl" for="mn-add-profile">Profile — if it already exists, the cards are attached to it</label>
             <input id="mn-add-profile" class="mn-inp" list="mn-prof-list" maxlength="${LIMITS.name}" placeholder="e.g. [Transferred] Sales-UK-DC-T1 Part-46" value="${esc(ui.draftProfile)}" oninput="_mnDraft()">
             <datalist id="mn-prof-list">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
@@ -136,8 +136,8 @@
             <textarea id="mn-add-text" class="mn-ta" rows="6" placeholder="54741520-8220 09/28 681 - sent minic, -$100 charged&#10;5474-5912032 05/30 354 - minic not sent&#10;4036231234567725|12|28|123" oninput="_mnDraft()">${esc(ui.draft)}</textarea>
             <div class="mn-add-foot">
                 <span id="mn-add-count" class="mn-add-count"></span>
-                <button id="mn-add-cancel" class="mn-btn" onclick="_mnToggleAdd(false)">Cancel</button>
-                <button id="mn-add-submit" class="mn-btn mn-btn-primary" onclick="_mnDoAdd()">Add</button>
+                <button id="mn-add-cancel" class="mn-btn btn btn--ghost" onclick="_mnToggleAdd(false)">Cancel</button>
+                <button id="mn-add-submit" class="mn-btn mn-btn-primary btn btn--primary" onclick="_mnDoAdd()">Add</button>
             </div>
         </div>`;
     }
@@ -145,8 +145,8 @@
     function summaryHtml(p) {
         const n = C.countStatuses(p.cards);
         const parts = [`<b>${n.all} card${n.all === 1 ? '' : 's'}</b>`]
-            .concat(STATUSES.filter(s => n[s.id]).map(s => `<span style="color:${s.color}">${n[s.id]} ${s.label}</span>`));
-        return `<span class="mn-badge">${parts.join('<i>·</i>')}</span>`;
+            .concat(STATUSES.filter(s => n[s.id]).map(s => `<span class="mn-st-txt mn-st-txt--${s.id}">${n[s.id]} ${s.label}</span>`));
+        return `<span class="mn-badge num">${parts.join('<i>·</i>')}</span>`;
     }
 
     function profileRowHtml(p, pos, expanded) {
@@ -156,8 +156,8 @@
             <td class="mn-c-chk"><label class="bulk-check"><input type="checkbox" class="mn-prof-cb" ${p.cards.length ? '' : 'disabled'} onchange="_mnSelProfile('${p.id}',this.checked)"></label></td>
             <td class="mn-c-idx"><button class="mn-caret" title="${expanded ? 'Collapse' : 'Expand'}" onclick="_mnToggle('${p.id}')">${expanded ? '▾' : '▸'}</button><span>${pos}</span></td>
             <td class="mn-c-prof">${prof}</td>
-            <td class="mn-c-sum" colspan="5"><div class="mn-sum">${summaryHtml(p)}<button class="mn-addcard" onclick="_mnAddCard('${p.id}')">+ Add card</button></div></td>
-            <td class="mn-c-date">${C.highlight(p.date, ui.words) || '—'}</td>
+            <td class="mn-c-sum" colspan="5"><div class="mn-sum">${summaryHtml(p)}<button class="mn-addcard btn btn--ghost btn--sm" onclick="_mnAddCard('${p.id}')">+ Add card</button></div></td>
+            <td class="mn-c-date num">${C.highlight(p.date, ui.words) || '—'}</td>
         </tr>`;
     }
 
@@ -167,14 +167,15 @@
         const digits = C.cardParts(c.number).digits;
         const icon = typeof _brandIconGlobal === 'function' && t.main ? _brandIconGlobal(t.main, (digits || '0').padEnd(16, '0')) : '';
         const ids = `'${p.id}','${c.id}'`;
-        const chips = c.amounts.map((a, i) => `<span class="mn-chip">$${C.highlight(a, w)}<i onclick="_mnDelAmt(${ids},${i})" title="Remove amount">×</i></span>`).join('');
-        const total = c.amounts.length > 1 ? `<span class="mn-total">= $${C.sumAmounts(c.amounts).toFixed(2)}</span>` : '';
+        const chips = c.amounts.map((a, i) => `<span class="mn-chip chip">$${C.highlight(a, w)}<i onclick="_mnDelAmt(${ids},${i})" title="Remove amount">×</i></span>`).join('');
+        const total = c.amounts.length > 1 ? `<span class="mn-total num">= $${C.sumAmounts(c.amounts).toFixed(2)}</span>` : '';
         const btns = STATUSES.map(s =>
-            `<button class="mn-sb ${c.status === s.id ? 'on' : ''}" style="--c:${s.color}" title="${esc(s.hint)}" onclick="_mnSetStatus(${ids},'${s.id}')">${s.label}</button>`).join('');
+            `<button class="mn-sb pill pill--${s.id} ${c.status === s.id ? 'on is-on' : ''}" title="${esc(s.hint)}" onclick="_mnSetStatus(${ids},'${s.id}')">${s.label}</button>`).join('');
         const number = hlField('mn-num-in', c.number,
             `placeholder="card number" maxlength="${LIMITS.number}" data-num-for="${c.id}" ${ENTER_BLUR} onchange="_mnCardField(${ids},'number',this)"`);
         const note = hlField('mn-note-in', c.note, `placeholder="note…" maxlength="${LIMITS.note}" onchange="_mnNote(${ids},this.value)"`);
-        return `<tr class="mn-row" data-id="mc-${c.id}" style="--st:${statusOf(c.status).color}" oncontextmenu="event.preventDefault();_mnCtx(event,${ids})">
+        const noteTip = c.note ? ` title="${esc(c.note)}"` : '';
+        return `<tr class="mn-row mn-row--${statusOf(c.status).id}" data-id="mc-${c.id}"${noteTip} oncontextmenu="event.preventDefault();_mnCtx(event,${ids})">
             <td class="mn-c-chk"><label class="bulk-check"><input type="checkbox" class="row-select-cb" data-card-id="mc-${c.id}" data-pid="${p.id}" onchange="toggleCardSelect(this.dataset.cardId,this.checked)"></label></td>
             <td class="mn-c-idx mn-c-sub">${k}</td>
             <td class="mn-c-tree"></td>
@@ -188,8 +189,8 @@
             <td class="mn-c-type" title="${esc(t.bank)}">${icon}<span>${C.highlight(t.main, w) || '—'}</span>${t.sub ? `<small>${esc(t.sub)}</small>` : ''}</td>
             <td class="mn-c-amts">${chips}${total}<input class="mn-amt-in" data-amt-for="${c.id}" placeholder="+ $" title="Charged amount, Enter to add" onkeydown="if(event.key==='Enter')_mnAddAmt(${ids},this.value)"></td>
             <td class="mn-c-status"><div class="mn-sgrid">${btns}</div></td>
-            <td class="mn-c-note">${note}</td>
-            <td class="mn-c-date">${C.highlight(c.date, w) || '—'}</td>
+            <td class="mn-c-note"${noteTip}>${note}</td>
+            <td class="mn-c-date num">${C.highlight(c.date, w) || '—'}</td>
         </tr>`;
     }
 
@@ -205,8 +206,8 @@
         return `<div class="mn-table-wrap"><table class="mn-table">
             <colgroup><col class="w-chk"><col class="w-idx"><col class="w-prof"><col class="w-card"><col><col><col class="w-status"><col class="w-note"><col class="w-date"></colgroup>
             <thead><tr>
-                <th><label class="bulk-check"><input type="checkbox" id="select-all-cb" onchange="toggleSelectAll(this.checked)"></label></th>
-                <th>#</th><th>Profile</th><th>Card</th><th>Type</th><th>Charges</th><th>Status</th><th>Note</th><th>Date</th>
+                <th class="mn-c-chk"><label class="bulk-check"><input type="checkbox" id="select-all-cb" onchange="toggleSelectAll(this.checked)"></label></th>
+                <th class="mn-c-idx">#</th><th class="mn-c-prof">Profile</th><th class="mn-c-card">Card</th><th class="mn-c-type">Type</th><th class="mn-c-amts">Charges</th><th class="mn-c-status">Status</th><th class="mn-c-note">Note</th><th class="mn-c-date">Date</th>
             </tr></thead><tbody>${body}</tbody></table></div>`;
     }
 
@@ -303,7 +304,7 @@
     window._mnToggleAdd = function (show) {
         ui.addOpen = typeof show === 'boolean' ? show : !ui.addOpen;
         const p = $('mn-add-panel');
-        if (p) p.style.display = ui.addOpen ? 'block' : 'none';
+        if (p) p.classList.toggle('is-hidden', !ui.addOpen);
         if (ui.addOpen) {
             const target = $(ui.draftProfile ? 'mn-add-text' : 'mn-add-profile');
             if (target) target.focus();

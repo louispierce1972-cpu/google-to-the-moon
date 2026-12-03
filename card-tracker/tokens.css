@@ -1,0 +1,141 @@
+/* =====================================================================
+   TOKENS — single source of truth for colours, type, spacing, radii.
+   Every other stylesheet must reference these variables; no raw hex
+   values outside this file.
+   ===================================================================== */
+:root {
+    /* ---- Surfaces ---- */
+    --bg-primary: #000000;
+    --bg-secondary: #0A0A0A;
+    --bg-card: #0A0A0A;
+    --bg-elevated: #111111;
+    --bg-hover: #141414;
+    --bg-active: #1A1A1A;
+
+    /* ---- Borders ---- */
+    --border-subtle: #1C1C1C;
+    --border-default: #262626;
+    --border-hover: #333333;
+    --border-focus: #5A5A5A;
+
+    /* ---- Text ---- */
+    --text-primary: #EDEDED;
+    --text-secondary: #C9C9C9;
+    --text-muted: #9B9B9B;
+    --text-dim: #7D7D7D;
+    --text-placeholder: #5E5E5E;
+
+    /* ---- Accent ---- */
+    --accent: #EDEDED;
+    --accent-hover: #FFFFFF;
+    --on-accent: #000000;
+
+    /* ---- Semantic colours ---- */
+    --green: #3DD68C;
+    --green-bg: rgba(61, 214, 140, 0.12);
+    --green-line: rgba(61, 214, 140, 0.35);
+    --red: #FF6166;
+    --red-bg: rgba(255, 97, 102, 0.10);
+    --red-line: rgba(255, 97, 102, 0.35);
+    --amber: #F5A524;
+    --amber-bg: rgba(245, 165, 36, 0.12);
+    --amber-line: rgba(245, 165, 36, 0.35);
+    --blue: #52A8FF;
+    --blue-bg: rgba(82, 168, 255, 0.12);
+    --blue-line: rgba(82, 168, 255, 0.35);
+    --mark-bg: rgba(245, 165, 36, 0.35);
+
+    /* ---- Short aliases (used by components & tables) ---- */
+    --text: var(--text-primary);
+    --border: var(--border-default);
+    --surface: var(--bg-secondary);
+    --surface-2: var(--bg-elevated);
+    --surface-hover: var(--bg-hover);
+    --surface-active: var(--bg-active);
+
+    /* ---- Status palette (Minic & future status columns) ---- */
+    --st-wait: var(--blue);
+    --st-wait-bg: var(--blue-bg);
+    --st-wait-line: var(--blue-line);
+    --st-ok: var(--green);
+    --st-ok-bg: var(--green-bg);
+    --st-ok-line: var(--green-line);
+    --st-fail: var(--red);
+    --st-fail-bg: var(--red-bg);
+    --st-fail-line: var(--red-line);
+    --st-nocode: var(--amber);
+    --st-nocode-bg: var(--amber-bg);
+    --st-nocode-line: var(--amber-line);
+    --st-all: var(--text-primary);
+    --st-all-bg: var(--bg-active);
+    --st-all-line: var(--border-hover);
+
+    /* ---- Layout ---- */
+    --sidebar-w: 200px;
+    --ctl-h: 28px;
+    --ctl-h-sm: 24px;
+    --pill-h: 20px;
+    --pill-min-w: 44px;
+
+    /* ---- Radii ---- */
+    --r-xs: 3px;
+    --r-sm: 4px;
+    --r-md: 6px;
+    --r-lg: 8px;
+    --r-xl: 8px;
+
+    /* ---- Spacing ---- */
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --sp-5: 20px;
+    --sp-6: 24px;
+
+    /* ---- Typography ---- */
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+    --fs-11: 11px;   /* column headers, secondary text, pills */
+    --fs-12: 12px;   /* values */
+    --fs-13: 13px;   /* primary values, buttons */
+    --fs-stat: 20px; /* KPI numbers only */
+    --fs-xs: var(--fs-11);
+    --fs-sm: var(--fs-11);
+    --fs-base: var(--fs-12);
+    --fs-md: var(--fs-13);
+    --fs-lg: 15px;
+    --fs-xl: 18px;
+    --fw-regular: 400;
+    --fw-medium: 500;
+    --fw-semi: 600;
+
+    /* ---- Shadows ---- */
+    --shadow-sm: none;
+    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.6);
+    --shadow-lg: 0 8px 28px rgba(0, 0, 0, 0.7);
+    --shadow-xl: 0 12px 40px rgba(0, 0, 0, 0.8);
+
+    /* ---- Data table grid (Minic; reused by other table tabs) ----
+       checkbox | caret/# | PROFILE | CARD | TYPE | CHARGES | STATUS | NOTE | DATE */
+    --row-h: 48px;
+    --row-py: 6px;
+    --row-px: 8px;
+    --row-cols: [chk] 28px [caret] 36px [prof] minmax(180px, 1.3fr) [card] minmax(170px, 1.2fr) [type] 104px [charges] 96px [status] 120px [note] minmax(130px, 1fr) [date sum-end] 92px [end];
+    --row-min: 956px;   /* sum of the fixed/min track sizes above */
+    --sticky-caret-left: 28px;
+    --sticky-prof-left: 64px;
+}
+
+/* NOTE column dropped below 1400px, DATE below 1100px */
+@media (max-width: 1399px) {
+    :root {
+        --row-cols: [chk] 28px [caret] 36px [prof] minmax(180px, 1.3fr) [card] minmax(170px, 1.2fr) [type] 104px [charges] 96px [status] 120px [date sum-end] 92px [end];
+        --row-min: 826px;
+    }
+}
+@media (max-width: 1099px) {
+    :root {
+        --row-cols: [chk] 28px [caret] 36px [prof] minmax(160px, 1.3fr) [card] minmax(170px, 1.2fr) [type] 104px [charges] 96px [status] 120px [end sum-end];
+        --row-min: 714px;
+    }
+}

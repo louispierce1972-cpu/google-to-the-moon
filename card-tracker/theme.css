@@ -11,60 +11,7 @@
    ===================================================================== */
 
 /* ---------- 1. TOKENS ---------- */
-:root {
-    --bg-primary: #000000;
-    --bg-secondary: #0A0A0A;
-    --bg-card: #0A0A0A;
-    --bg-elevated: #111111;
-    --bg-hover: #141414;
-    --bg-active: #1A1A1A;
-
-    --border-subtle: #1C1C1C;
-    --border-default: #262626;
-    --border-hover: #333333;
-    --border-focus: #5A5A5A;
-
-    --text-primary: #EDEDED;
-    --text-secondary: #C9C9C9;
-    --text-muted: #9B9B9B;
-    --text-dim: #7D7D7D;
-
-    --accent: #EDEDED;
-    --accent-hover: #FFFFFF;
-    --on-accent: #000000;
-
-    --green: #3DD68C;
-    --green-bg: rgba(61, 214, 140, 0.12);
-    --red: #FF6166;
-    --red-bg: rgba(255, 97, 102, 0.10);
-    --amber: #F5A524;
-    --amber-bg: rgba(245, 165, 36, 0.12);
-    --blue: #52A8FF;
-    --blue-bg: rgba(82, 168, 255, 0.12);
-
-    --sidebar-w: 200px;
-    --r-xs: 3px;
-    --r-sm: 4px;
-    --r-md: 6px;
-    --r-lg: 8px;
-    --r-xl: 8px;
-
-    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
-    --fs-xs: 11px;
-    --fs-sm: 11px;
-    --fs-base: 12px;
-    --fs-md: 13px;
-    --fs-lg: 15px;
-    --fs-xl: 18px;
-
-    --shadow-sm: none;
-    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.6);
-    --shadow-lg: 0 8px 28px rgba(0, 0, 0, 0.7);
-    --shadow-xl: 0 12px 40px rgba(0, 0, 0, 0.8);
-
-    --ctl-h: 28px;
-}
+/* moved to tokens.css (loaded before this file) */
 
 /* ---------- 2. BASE & TYPOGRAPHY ---------- */
 html, body { background: var(--bg-primary); }
@@ -209,7 +156,7 @@ input::placeholder, textarea::placeholder { color: #5E5E5E !important; }
 input[type="checkbox"] { accent-color: var(--text-primary); }
 
 /* Buttons — primary (white), secondary (dark), danger (red text) */
-.btn-primary, .bw-btn-primary, .mn-btn-primary, .pz-btn-primary,
+.btn-primary, .bw-btn-primary, .pz-btn-primary,
 .bdb-create-first-btn, .bv-edit-save, .nt-sort-apply {
     background: var(--accent) !important;
     color: var(--on-accent) !important;
@@ -218,7 +165,7 @@ input[type="checkbox"] { accent-color: var(--text-primary); }
     text-shadow: none !important;
     filter: none !important;
 }
-.btn-primary:hover, .bw-btn-primary:hover:not(:disabled), .mn-btn-primary:hover,
+.btn-primary:hover, .bw-btn-primary:hover:not(:disabled),
 .pz-btn-primary:hover:not(:disabled), .bdb-create-first-btn:hover, .bv-edit-save:hover, .nt-sort-apply:hover {
     background: #FFFFFF !important;
     transform: none !important;
@@ -227,14 +174,14 @@ input[type="checkbox"] { accent-color: var(--text-primary); }
     background: var(--bg-active) !important; color: var(--text-dim) !important; border-color: var(--border-default) !important; opacity: 1 !important;
 }
 
-.btn-cancel, .bw-btn, .mn-btn:not(.mn-btn-primary), .pz-btn-dim, .ck-action-btn, .bv-ib, .bv-edit-cancel,
+.btn-cancel, .bw-btn, .pz-btn-dim, .ck-action-btn, .bv-ib, .bv-edit-cancel,
 .bdb-tool-btn, .bdb-act-btn, .nt-tool-btn, .dom-btn, .nt-sort-cancel {
     background: var(--bg-elevated) !important;
     color: var(--text-secondary) !important;
     border: 1px solid var(--border-default) !important;
     box-shadow: none !important;
 }
-.btn-cancel:hover, .bw-btn:hover:not(:disabled), .mn-btn:not(.mn-btn-primary):hover, .pz-btn-dim:hover,
+.btn-cancel:hover, .bw-btn:hover:not(:disabled), .pz-btn-dim:hover,
 .ck-action-btn:hover:not(:disabled), .bv-ib:hover, .bdb-tool-btn:hover, .bdb-act-btn:hover, .nt-tool-btn:hover, .dom-btn:hover {
     background: var(--bg-active) !important;
     border-color: var(--border-hover) !important;
@@ -332,40 +279,7 @@ button:disabled { cursor: not-allowed; }
 #gf-default-pass, #gf-octo-prefix { background: var(--bg-primary) !important; border-color: var(--border-default) !important; }
 #gf-input, #gf-output { background: var(--bg-secondary) !important; border: 1px solid var(--border-subtle) !important; border-radius: var(--r-lg) !important; }
 
-/* Minic — neutral surfaces, denser */
-.mn-root {
-    --mn-bg: #000000;
-    --mn-surface: #0A0A0A;
-    --mn-surface-2: #111111;
-    --mn-border: #262626;
-    --mn-text: #EDEDED;
-    --mn-muted: #9B9B9B;
-    --mn-accent: #EDEDED;
-    font-size: 13px !important;
-    padding: 12px 16px 32px !important;
-}
-.mn-tab { padding: 5px 12px !important; border-radius: var(--r-sm) !important; font-size: 12.5px !important; }
-.mn-tab.on { background: var(--accent) !important; color: var(--on-accent) !important; box-shadow: none !important; }
-.mn-tab.on .mn-tab-cnt { background: rgba(0, 0, 0, 0.12) !important; }
-.mn-pill { padding: 8px 12px !important; border-radius: var(--r-md) !important; border-top-width: 2px !important; min-width: 96px !important; }
-.mn-pill span { font-size: 10.5px !important; }
-.mn-pill b { font-size: 20px !important; font-weight: 600 !important; }
-.mn-pill:hover { transform: none !important; }
-.mn-pill.on { box-shadow: 0 0 0 1px var(--c) !important; }
-.mn-rate { border-radius: var(--r-md) !important; padding: 8px 14px !important; }
-.mn-rate b { font-size: 20px !important; font-weight: 600 !important; }
-.mn-btn { padding: 6px 12px !important; border-radius: var(--r-sm) !important; font-size: 12.5px !important; }
-.mn-search { padding: 6px 10px !important; border-radius: var(--r-sm) !important; font-size: 12.5px !important; width: 280px !important; }
-.mn-add { border-radius: var(--r-lg) !important; border-color: var(--border-default) !important; box-shadow: none !important; }
-.mn-inp, .mn-ta { border-radius: var(--r-sm) !important; font-size: 13px !important; padding: 8px 10px !important; }
-.mn-table-wrap { border-radius: var(--r-lg) !important; }
-.mn-table thead th { font-size: 10.5px !important; font-weight: 600 !important; padding: 8px !important; }
-.mn-table tbody td { font-size: 12.5px !important; padding: 5px 8px !important; }
-.mn-empty { font-size: 13px !important; }
-.mn-prow { background: rgba(255, 255, 255, 0.025) !important; }
-.mn-prow td:first-child { box-shadow: inset 2px 0 0 var(--text-muted) !important; }
-.mn-prow td { border-bottom-color: var(--border-subtle) !important; }
-.mn-caret { background: var(--bg-active) !important; color: var(--text-secondary) !important; }
+/* Minic — styled in minic.css (tokens + components) */
 
 /* Documents */
 .bv-pill, .bv-s { border-radius: var(--r-sm) !important; }
@@ -402,7 +316,7 @@ button:disabled { cursor: not-allowed; }
 .bw-btn-danger:disabled, .ck-btn-danger:disabled { opacity: 0.6 !important; color: #A04447 !important; }
 
 /* small "+" / icon buttons */
-.bdb-new-merchant-btn, .pz-add-mini, .ntc-new, .pt-new-tab, .mn-tab-add {
+.bdb-new-merchant-btn, .pz-add-mini, .ntc-new, .pt-new-tab {
     background: var(--bg-elevated) !important;
     border: 1px solid var(--border-default) !important;
     color: var(--text-secondary) !important;
@@ -433,11 +347,6 @@ button:disabled { cursor: not-allowed; }
 #notes-clear-btn:hover, #pt-clear-btn:hover { background: var(--red-bg) !important; }
 #notes-save-btn, #pt-save-btn { background: var(--accent) !important; color: var(--on-accent) !important; border-color: var(--accent) !important; }
 
-/* Minic: wide table scrolls less with the sidebar */
-.mn-table { min-width: 1040px !important; }
-.mn-table .w-prof { width: 23% !important; }
-.mn-table .w-note { width: 24% !important; }
-.mn-table thead th { letter-spacing: 0.03em !important; }
 
 /* Sidebar: scroll only the link list so the search dropdown is not clipped */
 @media (min-width: 861px) {
