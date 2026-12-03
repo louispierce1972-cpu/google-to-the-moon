@@ -180,4 +180,9 @@ test('moveFolder: before / after another folder, no-op on self, immutable', () =
     assert.deepStrictEqual(fs.map(f => f.id), ['a', 'b', 'c']);
 });
 
+test('plainText: preserves line breaks across contenteditable <div> wrappers', () => {
+    const txt = C.plainText('4242424242424242 09/28 123<div>5474152082204411 05/30 354</div>');
+    assert.ok(txt.includes('123\n5474152082204411'));
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ' — with FAILURES' : ''}`);

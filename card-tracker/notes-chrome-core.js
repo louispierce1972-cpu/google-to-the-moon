@@ -60,7 +60,7 @@
     }
 
     const plainText = html => String(html == null ? '' : html)
-        .replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ');
+        .replace(/<br\s*\/?>|<\/?(?:div|p|li|tr)\b[^>]*>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ');
     const isEmpty = t => !!t && !/<img/i.test(t.content || '') && plainText(t.content).trim() === '';
     /** A never-written, never-renamed tab: closing it deletes it instead of cluttering the journal. */
     const isDisposable = t => isEmpty(t) && !t.customName;

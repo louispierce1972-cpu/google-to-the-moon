@@ -25,7 +25,7 @@
         dragIds: null, dragBar: false,
         tabScroll: 0, listScroll: 0,
         reveal: false, lastActive: null,
-        renameFolder: null,
+        renameFolder: null, renameNote: null,
     };
     const saveFolders = () => writeJson(K.folders, ui.folders);
     const tabs = () => STATE.notesTabs || [];
@@ -111,8 +111,32 @@
     }
 
     function confirmThen(msg, fn) {
-        if (typeof _bvShowConfirm === 'function') _bvShowConfirm(msg, fn);
-        else if (window.confirm(msg)) fn();
+        if (typeof _bvShowConfirm === 'function' && $('bv-edit-modal')) { _bvShowConfirm(msg, fn); return; }
+        document.getElementById('ntc-confirm-overlay')?.remove();
+        const ov = document.createElement('div');
+        ov.id = 'ntc-confirm-overlay';
+        ov.className = 'modal-overlay';
+        ov.innerHTML = `<div class="modal modal-xs"><div class="modal-body" style="padding:18px 20px;font-size:13px">${esc(msg)}</div><div class="modal-footer"><button class="btn-cancel" id="ntc-cf-no">Cancel</button><button class="btn-primary btn-danger" id="ntc-cf-yes">Delete</button></div></div>`;
+        document.body.appendChild(ov);
+        const close = () => ov.remove();
+        $('ntc-cf-no').onclick = close;
+        ov.addEventListener('click', e => { if (e.target === ov) close(); });
+        $('ntc-cf-yes').onclick = () => { close(); fn(); };
+    }
+
+    function startNoteRename(id) {
+        if (!find(id)) return;
+        ui.renameFolder = null;
+        ui.renameNote = id;
+        showPanel(true);
+        refreshPanel();
+    }
+
+    function finishNoteRename(id, val) {
+        const v = String(val || '').trim();
+        ui.renameNote = null;
+        if (!v) { refreshPanel(); return; }
+        commit(all => all.map(t => (t.id === id ? { ...t, title: v, customName: true } : t)));
     }
 
     function deleteNotes(ids) {
@@ -259,6 +283,9 @@
         const tp = titleParts(name);
         const cls = `ntc-item${t.id === STATE.notesActiveTab ? ' active' : ''}${C.isOpen(t) ? '' : ' closed'}${ui.selected.has(t.id) ? ' sel' : ''}`;
         const mark = t.pinned ? '<span class="ntc-item-pin">📌</span>' : '<span class="ntc-dot"></span>';
+        if (ui.renameNote === t.id) {
+            return `<div class="${cls}" data-id="${esc(t.id)}">${mark}<input class="ntc-finput" data-ninput="${esc(t.id)}" value="${esc(name)}" maxlength="120" spellcheck="false"></div>`;
+        }
         const n = cardCount(t);
         const date = shortDate(t.created || t.createdAt);
         const meta = `<span class="ntc-meta">${n ? `<span class="ntc-meta-n" title="${n} card${n === 1 ? '' : 's'}">${n}</span>` : ''}${date ? `<span class="ntc-meta-d">${date}</span>` : ''}</span>`;
@@ -398,7 +425,7 @@
         if (!multi) {
             items.push({ label: C.isOpen(t) ? 'Focus Tab' : 'Open Tab', run: () => activate(id) });
             items.push({ label: t.pinned ? 'Unpin Tab' : 'Pin Tab', run: () => pinToggle(id) });
-            items.push({ label: 'Rename…', run: () => window._ntStartRename && window._ntStartRename(id) });
+            items.push({ label: 'Rename…', run: () => startNoteRename(id) });
         }
         items.push({ label: multi ? `Move ${ids.length} notes to Folder` : 'Move to Folder', sub: folderSub(ids) });
         items.push({ sep: true });
@@ -421,7 +448,8 @@
     // ── Wiring ──
 
     function clearMarks() {
-        document.querySelectorAll('.drop-before,.drop-after,.drop,.drop-root').forEach(el => el.classList.remove('drop-before', 'drop-after', 'drop', 'drop-root'));
+        document.querySelectorAll('.drop-before,.drop-after,.drop,.drop-root,.fdrop-before,.fdrop-after').forEach(el =>
+            el.classList.remove('drop-before', 'drop-after', 'drop', 'drop-root', 'fdrop-before', 'fdrop-after'));
     }
     function endDrag() { ui.dragIds = null; ui.dragBar = false; clearMarks(); document.querySelectorAll('.dragging').forEach(el => el.classList.remove('dragging')); }
 
@@ -440,7 +468,7 @@
         strip.addEventListener('auxclick', e => { const id = idOf(e); if (id && e.button === 1) { e.preventDefault(); closeTabs([id]); } });
         strip.addEventListener('dblclick', e => {
             const id = idOf(e);
-            if (id) { if (window._ntStartRename) window._ntStartRename(id); } else newTab();
+            if (id) startNoteRename(id); else newTab();
         });
         strip.addEventListener('contextmenu', e => { const id = idOf(e); if (id) { e.preventDefault(); tabMenu(e, id); } });
         strip.addEventListener('scroll', () => { ui.tabScroll = strip.scrollLeft; });
@@ -499,7 +527,12 @@
         const input = p.querySelector('.ntc-finput');
         if (input) {
             let done = false;
-            const finish = ok => { if (done) return; done = true; renameFolder(input.dataset.finput, ok ? input.value : ''); };
+            const finish = ok => {
+                if (done) return;
+                done = true;
+                if (input.dataset.finput) renameFolder(input.dataset.finput, ok ? input.value : '');
+                else if (input.dataset.ninput) finishNoteRename(input.dataset.ninput, ok ? input.value : '');
+            };
             input.focus(); input.select();
             input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); });
             input.addEventListener('blur', () => finish(true));
@@ -529,7 +562,9 @@
         });
         p.addEventListener('dblclick', e => {
             const fh = e.target.closest('.ntc-fhead');
-            if (fh && e.target.closest('.ntc-fname')) { ui.renameFolder = fh.dataset.fhead; refreshPanel(); }
+            if (fh && e.target.closest('.ntc-fname')) { ui.renameFolder = fh.dataset.fhead; refreshPanel(); return; }
+            const it = e.target.closest('.ntc-item');
+            if (it && !e.target.closest('.ntc-finput, button')) startNoteRename(it.dataset.id);
         });
         p.addEventListener('contextmenu', e => {
             const it = e.target.closest('.ntc-item');
@@ -703,15 +738,14 @@
         if (changedFolder) notify(folder ? `Moved to "${folder.name}"` : 'Moved to root', 'success');
     }
 
-    function unusedWirePanelTail() {
-    }
-
     function wire() {
         closeMenu();
         endDrag();
+        dndCancel();
         wireBar();
         wirePanel();
         $('notes-editor')?.addEventListener('blur', () => { if (typeof _saveActiveTab === 'function') _saveActiveTab(); });
+        $('notes-save-btn')?.addEventListener('click', () => setTimeout(refreshPanel, 0));
         if (!window.__ntcFlushBound) {
             window.__ntcFlushBound = true;
             const flush = () => { if ($('notes-editor') && typeof _saveActiveTab === 'function') _saveActiveTab(); };
