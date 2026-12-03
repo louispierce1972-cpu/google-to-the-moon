@@ -174,6 +174,102 @@
         return [...found.values()];
     }
 
+    /** Flat list of note IDs currently visible in the Journal (expanded folders in order, then root). */
+    function visibleNoteIds(list, folders) {
+        const g = groupByFolder(list, folders.map(f => f.id));
+        const out = [];
+        folders.forEach(f => { if (!f.collapsed) (g.groups.get(f.id) || []).forEach(t => out.push(t.id)); });
+        g.root.forEach(t => out.push(t.id));
+        return out;
+    }
+
+    /** Inclusive slice of `visibleIds` between `anchorId` and `targetId`. */
+    function rangeSelect(visibleIds, anchorId, targetId) {
+        const a = visibleIds.indexOf(anchorId);
+        const b = visibleIds.indexOf(targetId);
+        if (b < 0) return [];
+        if (a < 0) return [targetId];
+        return visibleIds.slice(Math.min(a, b), Math.max(a, b) + 1);
+    }
+
+    function nextCopyTitle(baseTitle, usedTitles) {
+        const base = String(baseTitle || 'Untitled').replace(/ \(copy(?: \d+)?\)$/i, '').trim() || 'Untitled';
+        const cand1 = `${base} (copy)`;
+        if (!usedTitles.has(cand1)) { usedTitles.add(cand1); return cand1; }
+        let n = 2;
+        while (usedTitles.has(`${base} (copy ${n})`)) n++;
+        const cand = `${base} (copy ${n})`;
+        usedTitles.add(cand);
+        return cand;
+    }
+
+    /** Clone `ids` with unique "(copy)" titles right inside their existing folders. */
+    function duplicateNotes(list, ids, makeId, now) {
+        const wanted = new Set(ids);
+        const used = new Set(list.map(t => t.title || ''));
+        const newIds = [];
+        const out = [];
+        list.forEach(t => {
+            out.push(t);
+            if (!wanted.has(t.id)) return;
+            const nid = makeId();
+            newIds.push(nid);
+            out.push({
+                ...t,
+                id: nid,
+                title: nextCopyTitle(t.title, used),
+                pinned: false,
+                open: true,
+                created: now,
+                scrollPos: 0,
+                customName: true,
+                order: Number.isFinite(t.order) ? t.order + 0.5 : undefined,
+            });
+        });
+        return { tabs: out, newIds };
+    }
+
+    /** Paste clipboard ({ mode: 'copy'|'cut', ids }) into `targetFolder` (null = root). */
+    function pasteNotes(list, clipboard, targetFolder, folderIds, makeId, now) {
+        if (!clipboard || !Array.isArray(clipboard.ids) || !clipboard.ids.length) {
+            return { tabs: list, pastedIds: [], clearCut: false };
+        }
+        const liveIds = clipboard.ids.filter(id => list.some(t => t.id === id));
+        if (!liveIds.length) return { tabs: list, pastedIds: [], clearCut: clipboard.mode === 'cut' };
+        if (clipboard.mode === 'cut') {
+            return {
+                tabs: placeNotes(list, liveIds, targetFolder || null, null, false, folderIds),
+                pastedIds: liveIds,
+                clearCut: true,
+            };
+        }
+        const used = new Set(list.map(t => t.title || ''));
+        const fid = targetFolder ? targetFolder.id : null;
+        const fname = targetFolder ? targetFolder.name : null;
+        const clones = [];
+        const pastedIds = [];
+        liveIds.forEach(id => {
+            const src = list.find(t => t.id === id);
+            if (!src) return;
+            const nid = makeId();
+            pastedIds.push(nid);
+            clones.push({
+                ...src,
+                id: nid,
+                title: nextCopyTitle(src.title, used),
+                pinned: false,
+                open: true,
+                created: now,
+                scrollPos: 0,
+                customName: true,
+                folderId: fid,
+                folderName: fname,
+                order: undefined,
+            });
+        });
+        return { tabs: [...list, ...clones], pastedIds, clearCut: false };
+    }
+
     /** Guarantees: ≥1 tab, a valid active tab, and the active tab is open. Returns { tabs, active, make }. */
     function normalize(list, active, makeBlank) {
         let tabs = list;
@@ -187,5 +283,6 @@
     return {
         isOpen, barOrder, reorder, togglePin, closeSets, plainText, isEmpty, isDisposable,
         nextActive, applyClose, groupByFolder, placeNotes, moveFolder, setFolder, migrateArchived, missingFolders, normalize,
+        visibleNoteIds, rangeSelect, duplicateNotes, pasteNotes,
     };
 });

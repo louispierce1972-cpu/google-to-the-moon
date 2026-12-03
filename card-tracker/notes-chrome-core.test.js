@@ -185,4 +185,56 @@ test('plainText: preserves line breaks across contenteditable <div> wrappers', (
     assert.ok(txt.includes('123\n5474152082204411'));
 });
 
+// ── File-manager selection, duplicate, paste ──
+
+test('visibleNoteIds: follows folder order (skipping collapsed) then root', () => {
+    const folders = [{ id: 'f1', collapsed: false }, { id: 'f2', collapsed: true }];
+    const l = [
+        tab('r1', { created: 1 }),
+        tab('a1', { folderId: 'f1', created: 2 }),
+        tab('a2', { folderId: 'f1', created: 5 }),
+        tab('h1', { folderId: 'f2', created: 9 }),
+    ];
+    assert.deepStrictEqual(C.visibleNoteIds(l, folders), ['a2', 'a1', 'r1']);
+});
+
+test('rangeSelect: selects inclusive slice in either direction from anchor', () => {
+    const vis = ['a', 'b', 'c', 'd', 'e'];
+    assert.deepStrictEqual(C.rangeSelect(vis, 'b', 'd'), ['b', 'c', 'd']);
+    assert.deepStrictEqual(C.rangeSelect(vis, 'd', 'b'), ['b', 'c', 'd']);
+    assert.deepStrictEqual(C.rangeSelect(vis, 'missing', 'c'), ['c']);
+});
+
+test('duplicateNotes: creates copies with (copy) suffix and preserves folder/content', () => {
+    let seq = 0;
+    const l = [
+        tab('a', { title: 'US batch', content: '4111', folderId: 'f1', folderName: 'US', created: 2 }),
+        tab('b', { title: 'US batch (copy)', created: 1 }),
+    ];
+    const r = C.duplicateNotes(l, ['a'], () => 'c' + (++seq), 100);
+    assert.strictEqual(r.newIds.length, 1);
+    const copy = r.tabs.find(t => t.id === 'c1');
+    assert.strictEqual(copy.title, 'US batch (copy 2)');
+    assert.strictEqual(copy.content, '4111');
+    assert.strictEqual(copy.folderId, 'f1');
+    assert.strictEqual(copy.customName, true);
+    assert.strictEqual(copy.pinned, false);
+});
+
+test('pasteNotes: copy mode clones into target folder; cut mode moves and requests clearCut', () => {
+    let seq = 0;
+    const f = { id: 'f2', name: 'Spain' };
+    const l = [tab('a', { title: 'Note A', content: 'hi', folderId: 'f1', folderName: 'CA' }), tab('b')];
+    const cp = C.pasteNotes(l, { mode: 'copy', ids: ['a'] }, f, ['f1', 'f2'], () => 'p' + (++seq), 200);
+    assert.strictEqual(cp.clearCut, false);
+    assert.strictEqual(cp.pastedIds.length, 1);
+    assert.strictEqual(cp.tabs.find(t => t.id === 'p1').folderId, 'f2');
+    assert.strictEqual(cp.tabs.find(t => t.id === 'a').folderId, 'f1');
+
+    const ct = C.pasteNotes(l, { mode: 'cut', ids: ['a'] }, f, ['f1', 'f2'], () => 'x', 200);
+    assert.strictEqual(ct.clearCut, true);
+    assert.deepStrictEqual(ct.pastedIds, ['a']);
+    assert.strictEqual(ct.tabs.find(t => t.id === 'a').folderId, 'f2');
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ' — with FAILURES' : ''}`);

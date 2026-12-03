@@ -22,6 +22,9 @@
         folders: readJson(K.folders, []),
         panelOpen: readJson(K.panel, true),
         selected: new Set(),
+        anchorId: null,
+        activeFolderId: null,
+        clipboard: null, // { mode: 'copy' | 'cut', ids: string[] }
         dragIds: null, dragBar: false,
         tabScroll: 0, listScroll: 0,
         reveal: false, lastActive: null,
@@ -140,13 +143,102 @@
     }
 
     function deleteNotes(ids) {
+        if (!ids.length) return;
         const n = ids.length;
         confirmThen(n > 1 ? `Delete ${n} notes permanently?` : 'Delete this note permanently?', () => {
             const set = new Set(ids);
             ui.selected.clear();
+            ui.anchorId = null;
+            if (ui.clipboard) {
+                ui.clipboard.ids = ui.clipboard.ids.filter(id => !set.has(id));
+                if (!ui.clipboard.ids.length) ui.clipboard = null;
+            }
             commit(all => all.filter(t => !set.has(t.id)));
             notify(n > 1 ? `${n} notes deleted` : 'Note deleted', 'success');
+            setTimeout(() => $('ntc-list')?.focus({ preventScroll: true }), 0);
         });
+    }
+
+    // ── Selection, Clipboard, Duplicate ──
+
+    const newNoteId = () => 'tab-' + Date.now() + rand();
+
+    function getTargetIds(fallbackId) {
+        if (ui.selected.size > 0) {
+            const vis = C.visibleNoteIds(tabs(), ui.folders);
+            const ordered = vis.filter(id => ui.selected.has(id));
+            return ordered.length ? ordered : [...ui.selected].filter(find);
+        }
+        const id = fallbackId || STATE.notesActiveTab;
+        return id && find(id) ? [id] : [];
+    }
+
+    function hasClipboard() {
+        return !!(ui.clipboard && ui.clipboard.ids.some(find));
+    }
+
+    function copyNotes(ids) {
+        const valid = ids.filter(find);
+        if (!valid.length) return;
+        ui.clipboard = { mode: 'copy', ids: valid };
+        const txt = valid.map(id => {
+            const t = find(id);
+            return `${nameOf(t)}\n${C.plainText(t.content).trim()}`.trim();
+        }).join('\n\n---\n\n');
+        try { navigator.clipboard?.writeText(txt).catch(() => {}); } catch {}
+        refreshPanel();
+        notify(valid.length > 1 ? `Copied ${valid.length} notes` : 'Note copied', 'info');
+    }
+
+    function cutNotes(ids) {
+        const valid = ids.filter(find);
+        if (!valid.length) return;
+        ui.clipboard = { mode: 'cut', ids: valid };
+        refreshPanel();
+        notify(valid.length > 1 ? `Cut ${valid.length} notes` : 'Note cut', 'info');
+    }
+
+    function pasteFromClipboard(explicitFolderId) {
+        if (!hasClipboard()) return;
+        const fid = explicitFolderId !== undefined
+            ? explicitFolderId
+            : (ui.activeFolderId !== null ? ui.activeFolderId : (find(STATE.notesActiveTab)?.folderId || null));
+        const folder = fid ? folderOf(fid) : null;
+        if (folder && folder.collapsed) {
+            ui.folders = ui.folders.map(x => (x.id === folder.id ? { ...x, collapsed: false } : x));
+            saveFolders();
+        }
+        const mode = ui.clipboard.mode;
+        let pasted = [];
+        let clearCut = false;
+        commit(all => {
+            const r = C.pasteNotes(all, ui.clipboard, folder, ui.folders.map(f => f.id), newNoteId, Date.now());
+            pasted = r.pastedIds;
+            clearCut = r.clearCut;
+            return pasted.length === 1 ? { tabs: r.tabs, active: pasted[0] } : r.tabs;
+        });
+        if (clearCut) ui.clipboard = null;
+        ui.selected = new Set(pasted);
+        ui.anchorId = pasted[0] || null;
+        refreshPanel();
+        notify(mode === 'cut'
+            ? (pasted.length > 1 ? `Moved ${pasted.length} notes` : 'Note moved')
+            : (pasted.length > 1 ? `Pasted ${pasted.length} notes` : 'Note pasted'), 'success');
+    }
+
+    function dupNotes(ids) {
+        const valid = ids.filter(find);
+        if (!valid.length) return;
+        let created = [];
+        commit(all => {
+            const r = C.duplicateNotes(all, valid, newNoteId, Date.now());
+            created = r.newIds;
+            return created.length === 1 ? { tabs: r.tabs, active: created[0] } : r.tabs;
+        });
+        ui.selected = new Set(created);
+        ui.anchorId = created[0] || null;
+        refreshPanel();
+        notify(created.length > 1 ? `Duplicated ${created.length} notes` : 'Note duplicated', 'success');
     }
 
     // ── Folders ──
@@ -281,7 +373,8 @@
     function itemHtml(t) {
         const name = nameOf(t);
         const tp = titleParts(name);
-        const cls = `ntc-item${t.id === STATE.notesActiveTab ? ' active' : ''}${C.isOpen(t) ? '' : ' closed'}${ui.selected.has(t.id) ? ' sel' : ''}`;
+        const isCut = ui.clipboard?.mode === 'cut' && ui.clipboard.ids.includes(t.id);
+        const cls = `ntc-item${t.id === STATE.notesActiveTab ? ' active' : ''}${C.isOpen(t) ? '' : ' closed'}${ui.selected.has(t.id) ? ' sel' : ''}${isCut ? ' cut' : ''}`;
         const mark = t.pinned ? '<span class="ntc-item-pin">📌</span>' : '<span class="ntc-dot"></span>';
         if (ui.renameNote === t.id) {
             return `<div class="${cls}" data-id="${esc(t.id)}">${mark}<input class="ntc-finput" data-ninput="${esc(t.id)}" value="${esc(name)}" maxlength="120" spellcheck="false"></div>`;
@@ -317,7 +410,7 @@
                 <button class="ntc-btn" id="ntc-add-folder" title="New folder">+ Folder</button>
                 <button class="ntc-btn" id="ntc-add-note" title="New note">+ Note</button>
             </div>
-            <div class="ntc-list" id="ntc-list">${folders}${label}<div class="ntc-root">${g.root.map(itemHtml).join('')}</div></div>
+            <div class="ntc-list" id="ntc-list" tabindex="0">${folders}${label}<div class="ntc-root">${g.root.map(itemHtml).join('')}</div></div>
         </aside>`;
     }
 
@@ -419,30 +512,55 @@
     function itemMenu(x, y, id) {
         const t = find(id);
         if (!t) return;
-        const ids = ui.selected.has(id) && ui.selected.size > 1 ? [...ui.selected] : [id];
+        if (!ui.selected.has(id)) {
+            ui.selected = new Set([id]);
+            ui.anchorId = id;
+            ui.activeFolderId = t.folderId || null;
+            refreshPanel();
+        }
+        const ids = getTargetIds(id);
         const multi = ids.length > 1;
+        const suf = multi ? ` (${ids.length})` : '';
         const items = [];
         if (!multi) {
-            items.push({ label: C.isOpen(t) ? 'Focus Tab' : 'Open Tab', run: () => activate(id) });
-            items.push({ label: t.pinned ? 'Unpin Tab' : 'Pin Tab', run: () => pinToggle(id) });
+            items.push({ label: C.isOpen(t) ? 'Open / Focus' : 'Open', run: () => activate(id) });
             items.push({ label: 'Rename…', run: () => startNoteRename(id) });
         }
-        items.push({ label: multi ? `Move ${ids.length} notes to Folder` : 'Move to Folder', sub: folderSub(ids) });
+        items.push({ label: `Duplicate${suf}`, run: () => dupNotes(ids) });
         items.push({ sep: true });
-        if (!multi && C.isOpen(t)) items.push({ label: 'Close Tab', run: () => closeTabs([id]) });
-        items.push({ label: multi ? `Delete ${ids.length} notes…` : 'Delete note…', danger: true, run: () => deleteNotes(ids) });
+        items.push({ label: `Copy${suf}`, run: () => copyNotes(ids) });
+        items.push({ label: `Cut${suf}`, run: () => cutNotes(ids) });
+        if (hasClipboard()) items.push({ label: 'Paste here', run: () => pasteFromClipboard(t.folderId || null) });
+        items.push({ sep: true });
+        items.push({ label: `Move to Folder${suf}`, sub: folderSub(ids) });
+        if (!multi) items.push({ label: t.pinned ? 'Unpin Tab' : 'Pin Tab', run: () => pinToggle(id) });
+        items.push({ sep: true });
+        items.push({ label: `Delete${suf}…`, danger: true, run: () => deleteNotes(ids) });
         showMenu(x, y, items);
     }
 
     function folderMenu(x, y, id) {
         const f = folderOf(id);
         if (!f) return;
-        showMenu(x, y, [
+        ui.activeFolderId = id;
+        const items = [
             { label: 'New note in folder', run: () => newTab(id) },
             { label: 'Rename folder', run: () => { ui.renameFolder = id; refreshPanel(); } },
-            { sep: true },
-            { label: 'Delete folder (notes move to root)', danger: true, run: () => deleteFolder(id) },
-        ]);
+        ];
+        if (hasClipboard()) items.push({ label: 'Paste into folder', run: () => pasteFromClipboard(id) });
+        items.push({ sep: true });
+        items.push({ label: 'Delete folder (notes move to root)', danger: true, run: () => deleteFolder(id) });
+        showMenu(x, y, items);
+    }
+
+    function rootMenu(x, y) {
+        ui.activeFolderId = null;
+        const items = [
+            { label: 'New note', run: () => newTab() },
+            { label: 'New folder', run: addFolder },
+        ];
+        if (hasClipboard()) items.push({ sep: true }, { label: 'Paste to root', run: () => pasteFromClipboard(null) });
+        showMenu(x, y, items);
     }
 
     // ── Wiring ──
@@ -548,17 +666,40 @@
             const fmore = e.target.closest('[data-fmore]');
             if (fmore) { e.stopPropagation(); const r = fmore.getBoundingClientRect(); folderMenu(r.left, r.bottom + 2, fmore.dataset.fmore); return; }
             const fh = e.target.closest('.ntc-fhead');
-            if (fh) { if (!e.target.closest('.ntc-finput')) toggleFolder(fh.dataset.fhead); return; }
+            if (fh) { if (!e.target.closest('.ntc-finput')) { ui.activeFolderId = fh.dataset.fhead; toggleFolder(fh.dataset.fhead); } return; }
             const it = e.target.closest('.ntc-item');
-            if (!it) return;
+            if (!it) {
+                if (e.target.closest('.ntc-list')) {
+                    ui.activeFolderId = null;
+                    if (ui.selected.size) { ui.selected.clear(); refreshPanel(); }
+                    $('ntc-list')?.focus({ preventScroll: true });
+                }
+                return;
+            }
             const id = it.dataset.id;
+            const note = find(id);
+            ui.activeFolderId = note?.folderId || null;
+            if (e.shiftKey) {
+                e.preventDefault();
+                const vis = C.visibleNoteIds(tabs(), ui.folders);
+                const anchor = (ui.anchorId && vis.includes(ui.anchorId)) ? ui.anchorId : (STATE.notesActiveTab || id);
+                ui.anchorId = anchor;
+                ui.selected = new Set(C.rangeSelect(vis, anchor, id));
+                refreshPanel();
+                $('ntc-list')?.focus({ preventScroll: true });
+                return;
+            }
             if (e.ctrlKey || e.metaKey) {
                 ui.selected.has(id) ? ui.selected.delete(id) : ui.selected.add(id);
+                ui.anchorId = id;
                 refreshPanel();
+                $('ntc-list')?.focus({ preventScroll: true });
                 return;
             }
             ui.selected.clear();
+            ui.anchorId = id;
             activate(id);
+            setTimeout(() => $('ntc-list')?.focus({ preventScroll: true }), 0);
         });
         p.addEventListener('dblclick', e => {
             const fh = e.target.closest('.ntc-fhead');
@@ -568,9 +709,10 @@
         });
         p.addEventListener('contextmenu', e => {
             const it = e.target.closest('.ntc-item');
-            if (it) { e.preventDefault(); itemMenu(e.clientX, e.clientY, it.dataset.id); return; }
+            if (it) { e.preventDefault(); $('ntc-list')?.focus({ preventScroll: true }); itemMenu(e.clientX, e.clientY, it.dataset.id); return; }
             const fh = e.target.closest('.ntc-fhead');
-            if (fh) { e.preventDefault(); folderMenu(e.clientX, e.clientY, fh.dataset.fhead); }
+            if (fh) { e.preventDefault(); $('ntc-list')?.focus({ preventScroll: true }); folderMenu(e.clientX, e.clientY, fh.dataset.fhead); return; }
+            if (e.target.closest('.ntc-list')) { e.preventDefault(); $('ntc-list')?.focus({ preventScroll: true }); rootMenu(e.clientX, e.clientY); }
         });
 
         // Journal drag & drop uses pointer events (threshold, ghost, drop line) — see the DND section below.
@@ -751,6 +893,48 @@
             const flush = () => { if ($('notes-editor') && typeof _saveActiveTab === 'function') _saveActiveTab(); };
             window.addEventListener('beforeunload', flush);
             document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+            document.addEventListener('keydown', onListKeyDown);
+        }
+    }
+
+    function onListKeyDown(e) {
+        if (STATE.currentView !== 'notes') return;
+        const panel = $('ntc-panel');
+        if (!panel || !panel.contains(document.activeElement)) return;
+        if (e.target && e.target.closest('input, textarea, [contenteditable="true"]')) return;
+        if ($('ntc-confirm-overlay') || $('ntc-menu')) return;
+
+        const mod = e.ctrlKey || e.metaKey;
+        const k = e.key.toLowerCase();
+
+        if (mod && k === 'a') {
+            e.preventDefault();
+            const vis = C.visibleNoteIds(tabs(), ui.folders);
+            ui.selected = new Set(vis);
+            ui.anchorId = vis[0] || null;
+            refreshPanel();
+            $('ntc-list')?.focus({ preventScroll: true });
+        } else if (e.key === 'Escape') {
+            if (ui.selected.size || ui.clipboard?.mode === 'cut') {
+                e.preventDefault();
+                if (ui.selected.size) ui.selected.clear();
+                else if (ui.clipboard?.mode === 'cut') ui.clipboard = null;
+                refreshPanel();
+            }
+        } else if (mod && k === 'c') {
+            const ids = getTargetIds();
+            if (ids.length) { e.preventDefault(); copyNotes(ids); }
+        } else if (mod && k === 'x') {
+            const ids = getTargetIds();
+            if (ids.length) { e.preventDefault(); cutNotes(ids); }
+        } else if (mod && k === 'v') {
+            if (hasClipboard()) { e.preventDefault(); pasteFromClipboard(); }
+        } else if (mod && k === 'd') {
+            const ids = getTargetIds();
+            if (ids.length) { e.preventDefault(); dupNotes(ids); }
+        } else if (e.key === 'Delete' || e.key === 'Backspace') {
+            const ids = getTargetIds();
+            if (ids.length) { e.preventDefault(); deleteNotes(ids); }
         }
     }
 
