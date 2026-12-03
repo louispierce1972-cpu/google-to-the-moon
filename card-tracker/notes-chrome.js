@@ -598,7 +598,7 @@
 
     // ── DND: pointer-based drag & drop for the journal (notes and folders) ──
 
-    const DRAG_THRESHOLD = 5; // px of movement before a press becomes a drag (plain clicks stay clicks)
+    const DRAG_THRESHOLD = 6; // px (> 5px) of movement before a press becomes a drag (plain clicks stay clicks)
     const EDGE = 28;          // px from the list edge that triggers auto-scroll
     const dnd = { pending: null, active: null, target: null, ghost: null, suppressClick: false, raf: 0, lastY: 0 };
 
