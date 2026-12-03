@@ -94,53 +94,57 @@ function _renderCreditCardGenerator() {
     for(var d=0;d<_CCG_DATE_LAYOUTS.length;d++){var v=_CCG_DATE_LAYOUTS[d]; dl+='<option value="'+v+'" '+(ccg.dateLayout===v?'selected':'')+'>'+dlLabels[v]+'</option>';}
 
     area.innerHTML =
-    '<div class="ck-container">'+
-        '<div class="ck-header"><div class="ck-title"><span class="ck-icon">💳</span><span>CREDIT CARD GENERATOR</span></div></div>'+
-        '<div class="ccg-form">'+
-            '<div class="ccg-form-row">'+
-                '<div class="ccg-form-group"><label class="ccg-form-label">Card Number</label><input type="text" class="ccg-form-input" id="ccg-number" maxlength="19" placeholder="4242 4242 4242 4242" value="'+_ccgEsc(ccg.cardNumber)+'"></div>'+
-                '<div class="ccg-form-group-sm"><label class="ccg-form-label">Expiry</label><input type="text" class="ccg-form-input" id="ccg-expiry" maxlength="5" placeholder="MM/YY" value="'+_ccgEsc(ccg.expiry)+'"></div>'+
-                '<div class="ccg-form-group-sm"><label class="ccg-form-label">CVV</label><input type="text" class="ccg-form-input" id="ccg-cvv" maxlength="4" placeholder="123" value="'+_ccgEsc(ccg.cvv)+'"></div>'+
-                '<div class="ccg-form-group-md"><label class="ccg-form-label">Date Layout</label><select class="ccg-form-select" id="ccg-date-layout">'+dl+'</select></div>'+
-            '</div>'+
-            '<div class="ccg-form-row">'+
-                '<div class="ccg-form-group"><label class="ccg-form-label">Cardholder Name</label><input type="text" class="ccg-form-input" id="ccg-holder" placeholder="JOHN DOE" value="'+_ccgEsc(ccg.holderName)+'"></div>'+
-                '<div class="ccg-form-group-md"><label class="ccg-form-label">Card Network</label><select class="ccg-form-select" id="ccg-network">'+no+'</select></div>'+
-            '</div>'+
-            '<div class="ccg-form-row">'+
-                '<div class="ccg-form-group"><label class="ccg-form-label">Bank Name</label><input type="text" class="ccg-form-input" id="ccg-bank" placeholder="PREMIUM BANK" value="'+_ccgEsc(ccg.bankName)+'"></div>'+
-                '<div class="ccg-form-group-md"><label class="ccg-form-label">Bank Logo</label>'+
-                    '<label class="ccg-upload-btn '+(ccg.customLogo?'has-logo':'')+'" id="ccg-upload-label">'+(ccg.customLogo?'✅ Logo':'📁 Upload Logo')+'<input type="file" id="ccg-logo-input" accept=".png,.jpg,.jpeg,.svg,.webp" hidden></label></div>'+
-                (ccg.customLogo?'<div class="ccg-form-group-sm" style="align-self:flex-end"><button class="ccg-btn" id="ccg-remove-logo" style="height:32px;color:#f87171;border-color:rgba(248,113,113,0.3)">✕</button></div>':'')+
-            '</div>'+
-            '<div class="ccg-form-row" style="align-items:center">'+
-                '<div class="ccg-form-group" style="flex:0 0 auto"><label class="ccg-form-label">Color / Skin</label><div class="ccg-colors">'+cb+
-                    '<label class="ccg-color-btn ccg-color-skin '+(ccg.skinImage?'active':'')+'" title="Upload skin"><span style="font-size:14px">🖼</span><input type="file" id="ccg-skin-input" accept=".png,.jpg,.jpeg,.webp" hidden></label>'+
-                    (ccg.skinImage?'<button class="ccg-color-btn" id="ccg-remove-skin" title="Remove skin" style="background:rgba(248,113,113,0.3);font-size:12px;line-height:28px;text-align:center">✕</button>':'')+
-                '</div></div>'+
-                '<div style="flex:1"></div>'+
-                '<div class="ccg-actions">'+
-                    '<button class="ccg-btn ccg-btn-download" id="ccg-dl-front">📥 Front PNG</button>'+
-                    '<button class="ccg-btn ccg-btn-download" id="ccg-dl-back">📥 Back PNG</button>'+
-                '</div>'+
+    '<div class="ck-container ccg-compact">'+
+        '<div class="ck-header ccg-head">'+
+            '<div class="ck-title"><span>CREDIT CARD GENERATOR</span></div>'+
+            '<div class="ccg-actions">'+
+                '<button class="btn btn--ghost btn--sm" id="ccg-dl-front">Front PNG</button>'+
+                '<button class="btn btn--ghost btn--sm" id="ccg-dl-back">Back PNG</button>'+
             '</div>'+
         '</div>'+
-        '<div class="ccg-preview">'+
-            '<div><div class="ccg-card-label">FRONT</div>'+_ccgRenderFront(ccg)+'</div>'+
-            '<div><div class="ccg-card-label">BACK</div>'+_ccgRenderBack(ccg)+'</div>'+
-        '</div>'+
-        '<div class="ccg-prompt-box">'+
-            '<div class="ccg-prompt-head">'+
-                '<span class="ccg-prompt-title">NANOBANANA PROMPT</span>'+
-                (ccg.matchedInfo?'<span class="ccg-match-badge">'+_ccgEsc(ccg.matchedInfo)+'</span>':'')+
-                '<div class="ccg-prompt-actions">'+
-                    '<button type="button" class="ccg-btn" id="ccg-match-base" title="Match BIN with loaded Parser / BIN database">Match Base</button>'+
-                    '<button type="button" class="ccg-btn ccg-btn-primary" id="ccg-gen-prompt" title="Generate a new realistic prompt variation">Generate Prompt</button>'+
-                    '<button type="button" class="ccg-btn" id="ccg-copy-prompt">Copy</button>'+
+        '<div class="ccg-layout">'+
+            '<div class="ccg-left">'+
+                '<div class="ccg-form">'+
+                    '<div class="ccg-form-row">'+
+                        '<div class="ccg-form-group"><label class="ccg-form-label">Card Number</label><input type="text" class="ccg-form-input" id="ccg-number" maxlength="19" placeholder="4242 4242 4242 4242" value="'+_ccgEsc(ccg.cardNumber)+'"></div>'+
+                        '<div class="ccg-form-group-sm"><label class="ccg-form-label">Expiry</label><input type="text" class="ccg-form-input" id="ccg-expiry" maxlength="5" placeholder="MM/YY" value="'+_ccgEsc(ccg.expiry)+'"></div>'+
+                        '<div class="ccg-form-group-sm"><label class="ccg-form-label">CVV</label><input type="text" class="ccg-form-input" id="ccg-cvv" maxlength="4" placeholder="123" value="'+_ccgEsc(ccg.cvv)+'"></div>'+
+                        '<div class="ccg-form-group-md"><label class="ccg-form-label">Date Layout</label><select class="ccg-form-select" id="ccg-date-layout">'+dl+'</select></div>'+
+                    '</div>'+
+                    '<div class="ccg-form-row">'+
+                        '<div class="ccg-form-group"><label class="ccg-form-label">Cardholder Name</label><input type="text" class="ccg-form-input" id="ccg-holder" placeholder="JOHN DOE" value="'+_ccgEsc(ccg.holderName)+'"></div>'+
+                        '<div class="ccg-form-group"><label class="ccg-form-label">Bank Name</label><input type="text" class="ccg-form-input" id="ccg-bank" placeholder="PREMIUM BANK" value="'+_ccgEsc(ccg.bankName)+'"></div>'+
+                        '<div class="ccg-form-group-md"><label class="ccg-form-label">Network</label><select class="ccg-form-select" id="ccg-network">'+no+'</select></div>'+
+                    '</div>'+
+                    '<div class="ccg-form-row ccg-row-meta">'+
+                        '<div class="ccg-form-group" style="flex:1 1 auto"><label class="ccg-form-label">Color / Skin</label><div class="ccg-colors">'+cb+
+                            '<label class="ccg-color-btn ccg-color-skin '+(ccg.skinImage?'active':'')+'" title="Upload skin"><span>+</span><input type="file" id="ccg-skin-input" accept=".png,.jpg,.jpeg,.webp" hidden></label>'+
+                            (ccg.skinImage?'<button class="ccg-color-btn ccg-rm-mini" id="ccg-remove-skin" title="Remove skin">×</button>':'')+
+                        '</div></div>'+
+                        '<div class="ccg-form-group-md" style="flex:0 0 auto"><label class="ccg-form-label">Bank Logo</label>'+
+                            '<div class="ccg-logo-wrap"><label class="ccg-upload-btn '+(ccg.customLogo?'has-logo':'')+'" id="ccg-upload-label">'+(ccg.customLogo?'Logo set':'Upload Logo')+'<input type="file" id="ccg-logo-input" accept=".png,.jpg,.jpeg,.svg,.webp" hidden></label>'+
+                            (ccg.customLogo?'<button class="btn btn--ghost btn--sm" id="ccg-remove-logo" title="Remove logo">×</button>':'')+'</div></div>'+
+                    '</div>'+
+                '</div>'+
+                '<div class="ccg-prompt-box">'+
+                    '<div class="ccg-prompt-head">'+
+                        '<span class="ccg-prompt-title">NANOBANANA PROMPT</span>'+
+                        (ccg.matchedInfo?'<span class="ccg-match-badge">'+_ccgEsc(ccg.matchedInfo)+'</span>':'')+
+                        '<div class="ccg-prompt-actions">'+
+                            '<button type="button" class="btn btn--ghost btn--sm" id="ccg-match-base" title="Match BIN with loaded Parser / BIN database">Match Base</button>'+
+                            '<button type="button" class="btn btn--primary btn--sm" id="ccg-gen-prompt" title="Generate a new realistic prompt variation">Generate Prompt</button>'+
+                            '<button type="button" class="btn btn--ghost btn--sm" id="ccg-copy-prompt">Copy</button>'+
+                        '</div>'+
+                    '</div>'+
+                    '<textarea id="ccg-prompt-out" class="ccg-prompt-ta" rows="5" placeholder="Fill in Card Number, Name, Bank (or click Match Base) and click Generate Prompt...">'+_ccgEsc(ccg.promptText||'')+'</textarea>'+
                 '</div>'+
             '</div>'+
-            '<textarea id="ccg-prompt-out" class="ccg-prompt-ta" rows="4" placeholder="Fill in Card Number, Name, Bank (or click Match Base) and click Generate Prompt...">'+_ccgEsc(ccg.promptText||'')+'</textarea>'+
-        '</div></div>';
+            '<div class="ccg-preview">'+
+                '<div class="ccg-card-slot"><div class="ccg-card-label">FRONT</div><div class="ccg-card-scale">'+_ccgRenderFront(ccg)+'</div></div>'+
+                '<div class="ccg-card-slot"><div class="ccg-card-label">BACK</div><div class="ccg-card-scale">'+_ccgRenderBack(ccg)+'</div></div>'+
+            '</div>'+
+        '</div>'+
+    '</div>';
 
     _ccgBindEvents();
 }
