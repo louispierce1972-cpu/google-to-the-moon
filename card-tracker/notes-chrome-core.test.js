@@ -237,4 +237,19 @@ test('pasteNotes: copy mode clones into target folder; cut mode moves and reques
     assert.strictEqual(ct.tabs.find(t => t.id === 'a').folderId, 'f2');
 });
 
+test('barOrder & visibleNoteIds: scope filters to a single folder vs all', () => {
+    const folders = [{ id: 'f1', collapsed: true }, { id: 'f2', collapsed: false }];
+    const l = [
+        tab('a1', { folderId: 'f1', created: 2 }),
+        tab('a2', { folderId: 'f1', created: 5 }),
+        tab('b1', { folderId: 'f2', created: 3 }),
+        tab('r1', { created: 1 }),
+    ];
+    assert.deepStrictEqual(ids(C.barOrder(l, 'all')), ['a1', 'a2', 'b1', 'r1']);
+    assert.deepStrictEqual(ids(C.barOrder(l, 'f1')), ['a1', 'a2']);
+    // Inside a specific folder, its notes are visible even if collapsed in tree view
+    assert.deepStrictEqual(C.visibleNoteIds(l, folders, 'f1'), ['a2', 'a1']);
+    assert.deepStrictEqual(C.visibleNoteIds(l, folders, 'all'), ['b1', 'r1']);
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ' — with FAILURES' : ''}`);

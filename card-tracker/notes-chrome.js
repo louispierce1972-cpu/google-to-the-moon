@@ -13,7 +13,7 @@
     const $ = id => document.getElementById(id);
     const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const notify = (m, t) => (typeof toast === 'function' ? toast(m, t) : console.log('[Notes]', m));
-    const K = { folders: 'ct_notes_folders_v2', panel: 'ct_notes_panel_v2', migrated: 'ct_notes_chrome_migrated' };
+    const K = { folders: 'ct_notes_folders_v2', panel: 'ct_notes_panel_v2', scope: 'ct_notes_scope_v1', migrated: 'ct_notes_chrome_migrated' };
     const ARCHIVE_ID = 'fld-archive';
     const readJson = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
     const writeJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn('[Notes] storage', e); } };
@@ -21,6 +21,7 @@
     const ui = {
         folders: readJson(K.folders, []),
         panelOpen: readJson(K.panel, true),
+        scope: readJson(K.scope, 'all'),
         selected: new Set(),
         anchorId: null,
         activeFolderId: null,
@@ -165,7 +166,7 @@
 
     function getTargetIds(fallbackId) {
         if (ui.selected.size > 0) {
-            const vis = C.visibleNoteIds(tabs(), ui.folders);
+            const vis = C.visibleNoteIds(tabs(), ui.folders, ui.scope);
             const ordered = vis.filter(id => ui.selected.has(id));
             return ordered.length ? ordered : [...ui.selected].filter(find);
         }
@@ -202,7 +203,7 @@
         if (!hasClipboard()) return;
         const fid = explicitFolderId !== undefined
             ? explicitFolderId
-            : (ui.activeFolderId !== null ? ui.activeFolderId : (find(STATE.notesActiveTab)?.folderId || null));
+            : (ui.scope !== 'all' ? ui.scope : (ui.activeFolderId !== null ? ui.activeFolderId : (find(STATE.notesActiveTab)?.folderId || null)));
         const folder = fid ? folderOf(fid) : null;
         if (folder && folder.collapsed) {
             ui.folders = ui.folders.map(x => (x.id === folder.id ? { ...x, collapsed: false } : x));
@@ -281,10 +282,31 @@
     function deleteFolder(id) {
         const f = folderOf(id);
         if (!f) return;
+        if (ui.scope === id) { ui.scope = 'all'; writeJson(K.scope, 'all'); }
         ui.folders = ui.folders.filter(x => x.id !== id);
         saveFolders();
         commit(all => all.map(t => (t.folderId === id ? { ...t, folderId: null, folderName: null } : t)));
         notify(`Folder "${f.name}" removed — its notes moved to root`, 'info');
+    }
+
+    function setScope(nextScope) {
+        const s = nextScope && nextScope !== 'all' && folderOf(nextScope) ? nextScope : 'all';
+        if (typeof _saveActiveTab === 'function') _saveActiveTab();
+        ui.scope = s;
+        writeJson(K.scope, s);
+        ui.selected.clear();
+        ui.anchorId = null;
+        ui.activeFolderId = s === 'all' ? null : s;
+        ui.listScroll = 0;
+        ui.reveal = true;
+        if (s !== 'all') {
+            const scoped = C.groupByFolder(tabs(), ui.folders.map(f => f.id)).groups.get(s) || [];
+            if (scoped.length && !scoped.some(t => t.id === STATE.notesActiveTab)) {
+                commit(all => ({ tabs: patch(all, [scoped[0].id], { open: true }), active: scoped[0].id }));
+                return;
+            }
+        }
+        renderNotes();
     }
 
     function showPanel(open) {
@@ -310,6 +332,7 @@
         }
         const missing = C.missingFolders(list, ui.folders);
         if (missing.length) { ui.folders = [...ui.folders, ...missing]; saveFolders(); }
+        if (ui.scope !== 'all' && !folderOf(ui.scope)) { ui.scope = 'all'; writeJson(K.scope, 'all'); }
         const n = C.normalize(list, STATE.notesActiveTab, l => blankTab(l));
         if (n.tabs !== list) { list = n.tabs; changed = true; }
         if (n.active !== STATE.notesActiveTab) { STATE.notesActiveTab = n.active; changed = true; }
@@ -358,7 +381,7 @@
 
     function barHtml() {
         const act = STATE.notesActiveTab;
-        const strip = C.barOrder(tabs()).map(t => tabHtml(t, t.id === act)).join('');
+        const strip = C.barOrder(tabs(), ui.scope).map(t => tabHtml(t, t.id === act)).join('');
         return `<div class="ntc-bar">
             <button class="ntc-icon-btn" id="ntc-panel-toggle" title="Show / hide journal">☰</button>
             <div class="ntc-tabs" id="ntc-tabs">${strip}</div>
@@ -401,16 +424,35 @@
     }
 
     function panelHtml() {
-        const g = C.groupByFolder(tabs(), ui.folders.map(f => f.id));
-        const folders = ui.folders.map(f => folderHtml(f, g.groups.get(f.id) || [])).join('');
-        const label = ui.folders.length ? `<div class="ntc-rootlabel">Unfiled · ${g.root.length}</div>` : '';
+        const allTabs = tabs();
+        const g = C.groupByFolder(allTabs, ui.folders.map(f => f.id));
+        const activeFolder = ui.scope !== 'all' ? folderOf(ui.scope) : null;
+        let scopeBarHtml;
+        let listBodyHtml;
+        if (activeFolder) {
+            const list = g.groups.get(activeFolder.id) || [];
+            const tp = titleParts(activeFolder.name);
+            scopeBarHtml = `<div class="ntc-scope-bar">
+                <button class="ntc-scope-btn" id="ntc-scope-all" title="Show all notes & folders">← All Notes <span class="ntc-scope-cnt">${allTabs.length}</span></button>
+                <span class="ntc-scope-cur">${tp.flag}<span class="ntc-scope-name" title="${esc(activeFolder.name)}">${esc(tp.label)}</span><span class="ntc-scope-cnt">${list.length}</span></span>
+            </div>`;
+            listBodyHtml = `<div class="ntc-scoped-list">${list.map(itemHtml).join('') || '<div class="ntc-empty">No notes in this folder yet</div>'}</div>`;
+        } else {
+            const folders = ui.folders.map(f => folderHtml(f, g.groups.get(f.id) || [])).join('');
+            const label = ui.folders.length ? `<div class="ntc-rootlabel">Unfiled · ${g.root.length}</div>` : '';
+            scopeBarHtml = `<div class="ntc-scope-bar">
+                <button class="ntc-scope-btn active" id="ntc-scope-all">All Notes <span class="ntc-scope-cnt">${allTabs.length}</span></button>
+            </div>`;
+            listBodyHtml = `${folders}${label}<div class="ntc-root">${g.root.map(itemHtml).join('')}</div>`;
+        }
         return `<aside class="ntc-panel" id="ntc-panel">
             <div class="ntc-panel-head">
-                <span class="ntc-panel-title">Journal · ${tabs().length}</span>
+                <span class="ntc-panel-title">Journal · ${allTabs.length}</span>
                 <button class="ntc-btn" id="ntc-add-folder" title="New folder">+ Folder</button>
                 <button class="ntc-btn" id="ntc-add-note" title="New note">+ Note</button>
             </div>
-            <div class="ntc-list" id="ntc-list" tabindex="0">${folders}${label}<div class="ntc-root">${g.root.map(itemHtml).join('')}</div></div>
+            ${scopeBarHtml}
+            <div class="ntc-list" id="ntc-list" tabindex="0">${listBodyHtml}</div>
         </aside>`;
     }
 
@@ -629,7 +671,7 @@
         });
         strip.addEventListener('dragend', endDrag);
 
-        $('ntc-new')?.addEventListener('click', () => newTab());
+        $('ntc-new')?.addEventListener('click', () => newTab(ui.scope !== 'all' ? ui.scope : null));
         $('ntc-panel-toggle')?.addEventListener('click', () => showPanel(!ui.panelOpen));
     }
 
@@ -640,7 +682,8 @@
         list.addEventListener('scroll', () => { ui.listScroll = list.scrollTop; });
 
         $('ntc-add-folder')?.addEventListener('click', addFolder);
-        $('ntc-add-note')?.addEventListener('click', () => newTab());
+        $('ntc-add-note')?.addEventListener('click', () => newTab(ui.scope !== 'all' ? ui.scope : null));
+        $('ntc-scope-all')?.addEventListener('click', () => setScope('all'));
 
         const input = p.querySelector('.ntc-finput');
         if (input) {
@@ -666,7 +709,12 @@
             const fmore = e.target.closest('[data-fmore]');
             if (fmore) { e.stopPropagation(); const r = fmore.getBoundingClientRect(); folderMenu(r.left, r.bottom + 2, fmore.dataset.fmore); return; }
             const fh = e.target.closest('.ntc-fhead');
-            if (fh) { if (!e.target.closest('.ntc-finput')) { ui.activeFolderId = fh.dataset.fhead; toggleFolder(fh.dataset.fhead); } return; }
+            if (fh) {
+                if (e.target.closest('.ntc-finput')) return;
+                if (e.target.closest('.ntc-caret')) { toggleFolder(fh.dataset.fhead); return; }
+                setScope(fh.dataset.fhead);
+                return;
+            }
             const it = e.target.closest('.ntc-item');
             if (!it) {
                 if (e.target.closest('.ntc-list')) {
@@ -681,7 +729,7 @@
             ui.activeFolderId = note?.folderId || null;
             if (e.shiftKey) {
                 e.preventDefault();
-                const vis = C.visibleNoteIds(tabs(), ui.folders);
+                const vis = C.visibleNoteIds(tabs(), ui.folders, ui.scope);
                 const anchor = (ui.anchorId && vis.includes(ui.anchorId)) ? ui.anchorId : (STATE.notesActiveTab || id);
                 ui.anchorId = anchor;
                 ui.selected = new Set(C.rangeSelect(vis, anchor, id));
@@ -835,11 +883,12 @@
             if (a.ids.includes(item.dataset.id)) return null;
             const r = item.getBoundingClientRect();
             const fEl = item.closest('.ntc-folder');
-            return { type: 'line', el: item, anchorId: item.dataset.id, after: y > r.top + r.height / 2, folderId: fEl ? fEl.dataset.folder : null };
+            const fid = fEl ? fEl.dataset.folder : (ui.scope !== 'all' ? ui.scope : null);
+            return { type: 'line', el: item, anchorId: item.dataset.id, after: y > r.top + r.height / 2, folderId: fid };
         }
         const fEl = el.closest('.ntc-folder');
         if (fEl) return { type: 'folder', el: fEl.querySelector('.ntc-fhead'), folderId: fEl.dataset.folder };
-        return { type: 'root', folderId: null };
+        return { type: 'root', folderId: ui.scope !== 'all' ? ui.scope : null };
     }
 
     function dndCleanup() {
@@ -909,7 +958,7 @@
 
         if (mod && k === 'a') {
             e.preventDefault();
-            const vis = C.visibleNoteIds(tabs(), ui.folders);
+            const vis = C.visibleNoteIds(tabs(), ui.folders, ui.scope);
             ui.selected = new Set(vis);
             ui.anchorId = vis[0] || null;
             refreshPanel();

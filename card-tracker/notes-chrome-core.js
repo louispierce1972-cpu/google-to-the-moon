@@ -16,10 +16,15 @@
     const isOpen = t => !!t && t.open !== false;
 
     /** Tabs shown in the bar: pinned first, then the rest, each group keeps array order. */
-    const barOrder = list => [
-        ...list.filter(t => isOpen(t) && t.pinned),
-        ...list.filter(t => isOpen(t) && !t.pinned),
-    ];
+    const scopeNotes = (list, scope) => (!scope || scope === 'all' ? list : list.filter(t => t.folderId === scope));
+
+    const barOrder = (list, scope) => {
+        const src = scopeNotes(list, scope);
+        return [
+            ...src.filter(t => isOpen(t) && t.pinned),
+            ...src.filter(t => isOpen(t) && !t.pinned),
+        ];
+    };
 
     /** Moves `id` before/after `targetId`. Only inside the same pinned group; otherwise returns the same list. */
     function reorder(list, id, targetId, after) {
@@ -174,9 +179,10 @@
         return [...found.values()];
     }
 
-    /** Flat list of note IDs currently visible in the Journal (expanded folders in order, then root). */
-    function visibleNoteIds(list, folders) {
+    /** Flat list of note IDs currently visible in the Journal (single folder if scoped, else expanded folders + root). */
+    function visibleNoteIds(list, folders, scope) {
         const g = groupByFolder(list, folders.map(f => f.id));
+        if (scope && scope !== 'all') return (g.groups.get(scope) || []).map(t => t.id);
         const out = [];
         folders.forEach(f => { if (!f.collapsed) (g.groups.get(f.id) || []).forEach(t => out.push(t.id)); });
         g.root.forEach(t => out.push(t.id));
@@ -281,7 +287,7 @@
     }
 
     return {
-        isOpen, barOrder, reorder, togglePin, closeSets, plainText, isEmpty, isDisposable,
+        isOpen, scopeNotes, barOrder, reorder, togglePin, closeSets, plainText, isEmpty, isDisposable,
         nextActive, applyClose, groupByFolder, placeNotes, moveFolder, setFolder, migrateArchived, missingFolders, normalize,
         visibleNoteIds, rangeSelect, duplicateNotes, pasteNotes,
     };
