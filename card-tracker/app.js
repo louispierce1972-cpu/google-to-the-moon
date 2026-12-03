@@ -6251,12 +6251,16 @@ function renderDocs() {
             <span class="bv-pill"><span class="bv-s bv-sa">V</span> Verified <b>${verified}</b></span>
             <span class="bv-pill"><span class="bv-s bv-sd">S</span> Suspended <b>${suspended}</b></span>
             <span class="bv-pill">TOTAL <b>${all.length}</b></span>
-            <label class="bulk-check"><input type="checkbox" id="select-all-cb" onchange="toggleSelectAll(this.checked)"></label><button class="dc-btn" onclick="_dcCopyAll()">Copy All</button>
+            <label class="dc-selall" title="Select all visible/filtered records"><input type="checkbox" id="dc-select-all" onchange="_dcToggleAll(this.checked)"><span>Select All</span></label>
+            <span id="dc-sel-count" class="dc-sel-count" style="display:none"></span>
+            <button id="dc-del-btn" class="dc-del-btn" style="display:none" onclick="_dcDeleteSelected()">&#x1F5D1; Delete Selected</button>
+            <button class="dc-btn" onclick="_dcCopyAll()">Copy All</button>
         </div>
         ${pager}
         <div class="dc-list">${rowsHtml || `<div class="dc-empty">${q ? 'No matches.' : 'No documents yet. Click + Import to paste records.'}</div>`}</div>
         ${pager}`;
 
+    _dcSyncSelection();
     const si = document.getElementById('dc-search');
     if (si) {
         si.addEventListener('input', () => _dcSetSearch(si.value));
@@ -6295,6 +6299,37 @@ window._dcSetSearch = function (value) {
 };
 
 window._dcClearSearch = function () { clearTimeout(_dcSearchTimer); _dcApplySearch(''); };
+
+// ── Documents bulk selection ──
+function _dcSyncSelection() {
+    if (STATE.currentView !== 'docs' && STATE.currentView !== 'global-docs') return;
+    const cb = document.getElementById('dc-select-all');
+    if (!cb) return;
+    const filteredIds = _dcFiltered().map(r => r.id);
+    const selectedInFiltered = filteredIds.filter(id => _selectedCards.has(id)).length;
+    const allIds = new Set((STATE.docRecords || []).map(r => r.id));
+    let selectedTotal = 0;
+    _selectedCards.forEach(id => { if (allIds.has(id)) selectedTotal++; });
+    cb.checked = filteredIds.length > 0 && selectedInFiltered === filteredIds.length;
+    cb.indeterminate = selectedInFiltered > 0 && selectedInFiltered < filteredIds.length;
+    const cnt = document.getElementById('dc-sel-count');
+    const del = document.getElementById('dc-del-btn');
+    if (cnt) { cnt.style.display = selectedTotal > 0 ? '' : 'none'; cnt.textContent = 'Selected: ' + selectedTotal; }
+    if (del) { del.style.display = selectedTotal > 0 ? '' : 'none'; del.textContent = '\u{1F5D1} Delete Selected (' + selectedTotal + ')'; }
+}
+
+window._dcToggleAll = function (checked) {
+    _dcFiltered().forEach(r => { if (checked) _selectedCards.add(r.id); else _selectedCards.delete(r.id); });
+    document.querySelectorAll('.dc-card').forEach(el => {
+        const on = _selectedCards.has(el.dataset.id);
+        el.classList.toggle('dc-selected', on);
+        const rc = el.querySelector('.row-select-cb');
+        if (rc) rc.checked = on;
+    });
+    updateBulkBar();
+};
+
+window._dcDeleteSelected = function () { bulkDeleteCards(); };
 
 window._dcGoPage = function (p) { _dcPage = p; renderDocs(); };
 
@@ -7716,6 +7751,7 @@ function updateBulkBar() {
             bar.getAttribute('style').replace('display:flex', 'display:none')
         );
     }
+    if (typeof _dcSyncSelection === 'function') _dcSyncSelection();
 }
 
 function formatCardForCopy(card) {
@@ -7768,11 +7804,12 @@ function bulkDeleteCards() {
         const ids = [..._selectedCards];
         const recs = (STATE.docRecords || []).filter(r => ids.includes(r.id));
         if (recs.length === 0) { toast('Nothing selected', 'warning'); return; }
-        _bvShowConfirm('Delete ' + recs.length + ' documents?', () => {
-            STATE.docRecords = (STATE.docRecords || []).filter(r => !ids.includes(r.id));
-            save(); clearSelection(); renderContent();
-            toast(recs.length + ' documents deleted', 'info');
-        }); return;
+        const idSet = new Set(recs.map(r => r.id));
+        STATE.docRecords = (STATE.docRecords || []).filter(r => !idSet.has(r.id));
+        idSet.forEach(id => _dcExpanded.delete(id));
+        save(); clearSelection(); renderContent();
+        toast(recs.length + ' documents deleted', 'info');
+        return;
     }
     const ids = [..._selectedCards];
     const cards = STATE.cards.filter(c => ids.includes(c.id));
