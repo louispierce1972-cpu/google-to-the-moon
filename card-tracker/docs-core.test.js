@@ -1,4 +1,4 @@
-// Unit tests for docs-core.js. Run: node docs-core.test.js
+﻿// Unit tests for docs-core.js. Run: node docs-core.test.js
 'use strict';
 const assert = require('assert');
 const D = require('./docs-core.js');
@@ -109,6 +109,39 @@ test('normalizeRecord repairs polluted stored names', () => {
     assert.strictEqual(r.lastName, 'WATSON');
     assert.strictEqual(r.name, 'EBONIE DESHAE');
     assert.strictEqual(r.surname, 'WATSON');
+});
+
+test('counters default from legacy status and normalize is idempotent', () => {
+    const a = D.normalizeRecord({ id: '1', firstName: 'A', lastName: 'B', street: '1 X St', status: 'verified' });
+    assert.strictEqual(a.verifiedCount, 1);
+    assert.strictEqual(a.suspendedCount, 0);
+    assert.strictEqual(D.normalizeRecord(a), a);
+});
+
+test('bumpCounts clamps at zero and syncs status', () => {
+    let r = { verifiedCount: 0, suspendedCount: 0, status: '' };
+    r = D.bumpCount(r, 'verified', 1); r = D.bumpCount(r, 'verified', 1);
+    assert.strictEqual(r.verifiedCount, 2); assert.strictEqual(r.status, 'verified');
+    r = D.bumpCount(r, 'suspended', -1);
+    assert.strictEqual(r.suspendedCount, 0);
+    r = D.bumpCount(D.bumpCount(r, 'verified', -1), 'verified', -5);
+    assert.strictEqual(r.verifiedCount, 0); assert.strictEqual(r.status, '');
+});
+
+test('sortRecords modes are stable and non-mutating', () => {
+    const L = [
+        { id: 'a', verifiedCount: 2, suspendedCount: 0 },
+        { id: 'b', verifiedCount: 0, suspendedCount: 0 },
+        { id: 'c', verifiedCount: 0, suspendedCount: 3 },
+        { id: 'd', verifiedCount: 1, suspendedCount: 0 },
+        { id: 'e', verifiedCount: 0, suspendedCount: 0 },
+    ];
+    const ids = m => D.sortRecords(L, m).map(r => r.id).join('');
+    assert.strictEqual(ids('default'), 'abcde');
+    assert.strictEqual(ids('least'), 'bedac');
+    assert.strictEqual(ids('most'), 'cadbe');
+    assert.strictEqual(ids('leastV'), 'bceda');
+    assert.strictEqual(L.map(r => r.id).join(''), 'abcde');
 });
 
 console.log(passed + ' tests passed');

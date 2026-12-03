@@ -196,8 +196,32 @@
         return { ...r, firstName: m[1].trim(), lastName: last, name: m[1].trim(), surname: last };
     }
 
+    function withCounts(r) {
+        if (typeof r.verifiedCount === 'number' && typeof r.suspendedCount === 'number') return r;
+        return {
+            ...r,
+            verifiedCount: typeof r.verifiedCount === 'number' ? r.verifiedCount : (r.status === 'verified' ? 1 : 0),
+            suspendedCount: typeof r.suspendedCount === 'number' ? r.suspendedCount : (r.status === 'suspended' ? 1 : 0),
+        };
+    }
+
     function normalizeRecord(r0) {
-        return repairNames(normalizeBase(r0));
+        return withCounts(repairNames(normalizeBase(r0)));
+    }
+
+    function bumpCount(r, kind, delta) {
+        const key = kind === 'verified' ? 'verifiedCount' : 'suspendedCount';
+        const next = { ...r, [key]: Math.max(0, (r[key] || 0) + delta) };
+        next.status = next.verifiedCount > 0 ? 'verified' : (next.suspendedCount > 0 ? 'suspended' : '');
+        return next;
+    }
+
+    function usage(r) { return (r.verifiedCount || 0) + (r.suspendedCount || 0); }
+
+    function sortRecords(list, mode) {
+        const keyOf = { least: usage, most: r => -usage(r), leastV: r => r.verifiedCount || 0 }[mode];
+        if (!keyOf) return list.slice();
+        return list.map((r, i) => ({ r, i, k: keyOf(r) })).sort((x, y) => (x.k - y.k) || (x.i - y.i)).map(x => x.r);
     }
 
     function normalizeBase(r) {
@@ -223,7 +247,7 @@
         };
     }
 
-    const api = { isCardLine, splitStreet, parseAddress, formatAddress, parseDob, calcAge, changeHouseNumber, highlight, matches, parseBulk, normalizeRecord, fullName, toStored, escapeHtml };
+    const api = { isCardLine, splitStreet, parseAddress, formatAddress, parseDob, calcAge, changeHouseNumber, highlight, matches, parseBulk, normalizeRecord, fullName, bumpCount, sortRecords, usage, toStored, escapeHtml };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.DocsCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

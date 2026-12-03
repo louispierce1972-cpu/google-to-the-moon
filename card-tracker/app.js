@@ -6131,6 +6131,7 @@ const _DC_PAGE_SIZE = 50;       // rows per page when the list is large
 const _DC_PAGINATE_OVER = 100;  // paginate only above this many rows
 let _dcPage = 1;
 let _dcLastQuery = '';
+let _dcSort = 'default';
 const _dcExpanded = new Set();
 
 function _dcUpgradeRecords() {
@@ -6142,7 +6143,7 @@ function _dcUpgradeRecords() {
 
 function _dcFiltered() {
     const q = (STATE.search || '').trim();
-    return _dcUpgradeRecords().filter(r => DocsCore.matches(r, q));
+    return DocsCore.sortRecords(_dcUpgradeRecords().filter(r => DocsCore.matches(r, q)), _dcSort);
 }
 
 function _dcUpdate(id, patch) {
@@ -6162,8 +6163,9 @@ function _dcFieldBox(label, value, opts) {
 function _dcRowHtml(r, q) {
     const H = (t) => DocsCore.highlight(t, q);
     const age = DocsCore.calcAge(r.dob);
-    const stV = r.status === 'verified' ? '' : 'bv-off';
-    const stS = r.status === 'suspended' ? '' : 'bv-off';
+    const vc = r.verifiedCount || 0, sc = r.suspendedCount || 0;
+    const stV = vc > 0 ? '' : 'bv-off';
+    const stS = sc > 0 ? '' : 'bv-off';
     const open = _dcExpanded.has(r.id);
     const altStreet = r.genStreet || '';
     const altLine = altStreet ? DocsCore.formatAddress(r, altStreet) : '';
@@ -6177,14 +6179,14 @@ function _dcRowHtml(r, q) {
         <div class="dc-main">
             <input type="checkbox" class="row-select-cb" data-card-id="${eid}" ${sel ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleCardSelect('${eid}',this.checked)">
             <div class="dc-info">
-                <div class="dc-name">${H(r.firstName)} ${H(r.lastName)}${age !== null ? ` <span class="dc-age">${age} y.o.</span>` : ''}</div>
+                <div class="dc-name"><span class="dc-nl">Name:</span> <span class="dc-nv">${H(r.firstName)}</span>&nbsp;&nbsp;<span class="dc-nl">Surname:</span> <span class="dc-nv">${H(r.lastName)}</span>${age !== null ? ` <span class="dc-age">${age} y.o.</span>` : ''}</div>
                 <div class="dc-addr">${addrHtml}</div>
                 ${altLine ? `<div class="dc-gen-addr"><span class="dc-gen-tag">ALT</span> ${DocsCore.escapeHtml(altLine)} <span class="dc-copy-mini" data-copy="${DocsCore.escapeHtml(altLine)}" onclick="event.stopPropagation();_dcCopyText(this.dataset.copy)">&#x2398;</span></div>` : ''}
                 <div class="dc-dob">DOB: ${H(r.dob)}</div>
             </div>
             <div class="dc-actions">
-                <span class="bv-s bv-sa ${stV}" onclick="event.stopPropagation();_dcSetStatus('${eid}','verified')" title="Doc Verified">V</span>
-                <span class="bv-s bv-sd ${stS}" onclick="event.stopPropagation();_dcSetStatus('${eid}','suspended')" title="Suspended">S</span>
+                <span class="bv-s bv-sa ${stV}" onclick="event.stopPropagation();_dcBump('${eid}','verified',1)" oncontextmenu="return _dcBumpCtx(event,'${eid}','verified')" title="Left-click: +1 / Right-click: -1">V${vc > 0 ? ' +' + vc : ''}</span>
+                <span class="bv-s bv-sd ${stS}" onclick="event.stopPropagation();_dcBump('${eid}','suspended',1)" oncontextmenu="return _dcBumpCtx(event,'${eid}','suspended')" title="Left-click: +1 / Right-click: -1">S${sc > 0 ? ' +' + sc : ''}</span>
                 <button class="dc-btn dc-btn-full ${open ? 'on' : ''}" onclick="event.stopPropagation();_dcToggleFull('${eid}')">${open ? 'Hide Full Data' : 'Show Full Data'}</button>
                 <button class="dc-btn" onclick="event.stopPropagation();_dcCopy('${eid}')" title="Copy">Copy</button>
                 <button class="dc-btn" onclick="event.stopPropagation();_dcToNotes('${eid}')" title="Send to Notes">Notes</button>
@@ -6216,8 +6218,8 @@ function renderDocs() {
     if (q !== _dcLastQuery) { _dcLastQuery = q; _dcPage = 1; }
     const filtered = _dcFiltered();
 
-    const verified = all.filter(r => r.status === 'verified').length;
-    const suspended = all.filter(r => r.status === 'suspended').length;
+    const verified = all.reduce((s, r) => s + (r.verifiedCount || 0), 0);
+    const suspended = all.reduce((s, r) => s + (r.suspendedCount || 0), 0);
 
     const paginate = filtered.length > _DC_PAGINATE_OVER;
     const pages = paginate ? Math.ceil(filtered.length / _DC_PAGE_SIZE) : 1;
@@ -6245,6 +6247,12 @@ function renderDocs() {
                 <input id="dc-search" class="dc-search" type="text" autocomplete="off" spellcheck="false" placeholder="Search name, address, zip, DOB..." value="${DocsCore.escapeHtml(STATE.search || '')}">
                 <button class="dc-search-clear" title="Clear" onclick="_dcClearSearch()">&times;</button>
             </div>
+            <select class="dc-sort" title="Sort" onchange="_dcSetSort(this.value)">
+                <option value="default"${_dcSort === 'default' ? ' selected' : ''}>Default Order</option>
+                <option value="least"${_dcSort === 'least' ? ' selected' : ''}>Least Used (Fresh First)</option>
+                <option value="most"${_dcSort === 'most' ? ' selected' : ''}>Most Used</option>
+                <option value="leastV"${_dcSort === 'leastV' ? ' selected' : ''}>Least Verified</option>
+            </select>
             ${countHtml}
             <span class="dc-toolbar-sp"></span>
             <span class="bv-pill"><span class="bv-s bv-sa">V</span> Verified <b>${verified}</b></span>
@@ -6428,12 +6436,21 @@ function _dcBulkSave() {
 window._dcOpenImport = window.openDocBulkModal;
 
 // ── Documents actions ──
-window._dcSetStatus = function (id, status) {
+window._dcBump = function (id, kind, delta) {
     const r = (STATE.docRecords || []).find(x => x.id === id);
     if (!r) return;
-    _dcUpdate(id, { status: r.status === status ? '' : status });
+    const next = DocsCore.bumpCount(r, kind, delta);
+    STATE.docRecords = STATE.docRecords.map(x => (x.id === id ? next : x));
     save(); renderDocs();
 };
+
+window._dcBumpCtx = function (e, id, kind) {
+    e.preventDefault(); e.stopPropagation();
+    _dcBump(id, kind, -1);
+    return false;
+};
+
+window._dcSetSort = function (mode) { _dcSort = mode; _dcPage = 1; renderDocs(); };
 
 function _dcCopyText_(r) {
     const alt = r.genStreet ? DocsCore.formatAddress(r, r.genStreet) : (r.genAddress || '');
