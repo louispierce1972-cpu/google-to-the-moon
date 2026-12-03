@@ -58,4 +58,18 @@ test('buildPrompt: consecutive calls with different seeds produce distinct surfa
     assert.notStrictEqual(a.prompt, b.prompt);
 });
 
+test('buildPrompt: with skinImage preserves custom artwork from reference image', () => {
+    const res = P.buildPrompt({
+        cardNumber: '4297 6901 7367 0094',
+        expiry: '12/26',
+        holderName: 'JOHN DOE',
+        bankName: 'Rakuten',
+        cardNetwork: 'visa',
+        skinImage: 'data:image/png;base64,xxx',
+    }, { seed: 0 });
+    assert.ok(res.prompt.includes('custom card background artwork'));
+    assert.ok(res.prompt.includes('reference card image'));
+    assert.ok(res.prompt.includes('"4297 6901 7367 0094"'));
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ' — with FAILURES' : ''}`);

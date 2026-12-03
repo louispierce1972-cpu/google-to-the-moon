@@ -509,3 +509,22 @@ button:disabled { cursor: not-allowed; }
 @media (max-width: 1100px) {
     .ccg-compact .ccg-preview { width: 100%; flex-direction: row !important; flex-wrap: wrap; justify-content: center !important; }
 }
+
+.ccg-skin-bar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding-top: 6px; border-top: 1px solid var(--border-subtle);
+}
+.ccg-skin-ctl {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 10.5px; color: var(--text-muted); font-weight: 500;
+}
+.ccg-skin-ctl .ccg-form-select { height: 24px !important; font-size: 11px !important; padding: 0 6px !important; }
+.ccg-skin-ctl input[type="range"] { width: 64px; accent-color: var(--accent); cursor: pointer; }
+.ccg-preview.ccg-drop-over { border-color: var(--text-primary) !important; background: var(--bg-active) !important; }
+.ccg-card.ccg-text-dark .ccg-bank-name,
+.ccg-card.ccg-text-dark .ccg-card-number,
+.ccg-card.ccg-text-dark .ccg-expiry,
+.ccg-card.ccg-text-dark .ccg-expiry-sm,
+.ccg-card.ccg-text-dark .ccg-holder-name,
+.ccg-card.ccg-text-dark .ccg-valid-label,
+.ccg-card.ccg-text-dark .ccg-fine-print { color: #18181b !important; text-shadow: none !important; }

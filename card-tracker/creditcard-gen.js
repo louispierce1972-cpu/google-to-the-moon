@@ -29,6 +29,47 @@ function _ccgDateHTML(exp, layout) {
     }
 }
 
+function _ccgSkinStyle(ccg) {
+    if (!ccg.skinImage) return '';
+    var fit = ccg.skinFit || 'cover';
+    var zoom = Number(ccg.skinZoom) || 100;
+    var dim = Number(ccg.skinDim) || 0;
+    var size = fit === 'stretch' ? '100% 100%' : (fit === 'contain' ? 'contain' : (zoom === 100 ? 'cover' : zoom + '% auto'));
+    var overlay = dim > 0 ? 'linear-gradient(rgba(0,0,0,'+dim+'),rgba(0,0,0,'+dim+')), ' : '';
+    return 'background-image:'+overlay+'url('+ccg.skinImage+');background-size:'+(dim>0?'100% 100%, ':'')+size+';background-position:center;background-repeat:no-repeat;';
+}
+
+function _ccgSaveSkin(ccg) {
+    try {
+        if (!ccg.skinImage) { localStorage.removeItem('ct_ccg_skin_v1'); return; }
+        localStorage.setItem('ct_ccg_skin_v1', JSON.stringify({
+            skinImage: ccg.skinImage,
+            skinFit: ccg.skinFit || 'cover',
+            skinZoom: ccg.skinZoom || 100,
+            skinDim: ccg.skinDim || 0,
+            skinText: ccg.skinText || 'light'
+        }));
+    } catch (e) {}
+}
+
+function _ccgLoadSkin(ccg) {
+    if (ccg._skinLoaded) return;
+    ccg._skinLoaded = true;
+    if (ccg.skinImage) return;
+    try {
+        var raw = localStorage.getItem('ct_ccg_skin_v1');
+        if (!raw) return;
+        var s = JSON.parse(raw);
+        if (s && s.skinImage) {
+            ccg.skinImage = s.skinImage;
+            ccg.skinFit = s.skinFit || 'cover';
+            ccg.skinZoom = s.skinZoom || 100;
+            ccg.skinDim = s.skinDim || 0;
+            ccg.skinText = s.skinText || 'light';
+        }
+    } catch (e) {}
+}
+
 function _ccgRenderFront(ccg) {
     var num = _ccgFmtNum(ccg.cardNumber);
     var holder = (ccg.holderName || 'CARDHOLDER NAME').toUpperCase();
@@ -36,10 +77,8 @@ function _ccgRenderFront(ccg) {
     var bank = ccg.customLogo
         ? '<div class="ccg-bank-logo"><img src="'+ccg.customLogo+'" alt="Logo"></div>'
         : '<div class="ccg-bank-name">'+_ccgEsc(ccg.bankName||'')+'</div>';
-    var bg = ccg.skinImage
-        ? 'background-image:url('+ccg.skinImage+');background-size:cover;background-position:center;'
-        : '';
-    var cls = ccg.skinImage ? '' : ' ccg-bg-'+(ccg.colorScheme||'black');
+    var bg = _ccgSkinStyle(ccg);
+    var cls = (ccg.skinImage ? '' : ' ccg-bg-'+(ccg.colorScheme||'black')) + (ccg.skinImage && ccg.skinText === 'dark' ? ' ccg-text-dark' : '');
 
     return '<div class="ccg-card'+cls+'" id="ccg-front-card" style="'+bg+'">' +
         '<div class="ccg-front">' +
@@ -60,10 +99,8 @@ function _ccgRenderBack(ccg) {
     var cvv = ccg.cvv || '\u2022\u2022\u2022';
     var holder = (ccg.holderName || '').toUpperCase();
     var net = _CCG_NETWORK_LOGOS[ccg.cardNetwork] || _CCG_NETWORK_LOGOS.visa;
-    var bg = ccg.skinImage
-        ? 'background-image:url('+ccg.skinImage+');background-size:cover;background-position:center;'
-        : '';
-    var cls = ccg.skinImage ? '' : ' ccg-bg-'+(ccg.colorScheme||'black');
+    var bg = _ccgSkinStyle(ccg);
+    var cls = (ccg.skinImage ? '' : ' ccg-bg-'+(ccg.colorScheme||'black')) + (ccg.skinImage && ccg.skinText === 'dark' ? ' ccg-text-dark' : '');
 
     return '<div class="ccg-card'+cls+'" id="ccg-back-card" style="'+bg+'">' +
         '<div class="ccg-back">' +
@@ -84,7 +121,12 @@ function _renderCreditCardGenerator() {
     var bar = document.getElementById('stats-bar');
     bar.style.display='none'; bar.innerHTML='';
     var gen = _CK.generator, ccg = gen.ccg;
+    _ccgLoadSkin(ccg);
     if (!ccg.dateLayout) ccg.dateLayout = 'A';
+    if (!ccg.skinFit) ccg.skinFit = 'cover';
+    if (!ccg.skinZoom) ccg.skinZoom = 100;
+    if (ccg.skinDim == null) ccg.skinDim = 0;
+    if (!ccg.skinText) ccg.skinText = 'light';
 
     var nets = [{id:'visa',l:'Visa'},{id:'mastercard',l:'MasterCard'},{id:'amex',l:'AMEX'},{id:'jcb',l:'JCB'},{id:'discover',l:'Discover'},{id:'unionpay',l:'UnionPay'}];
 
@@ -117,14 +159,29 @@ function _renderCreditCardGenerator() {
                         '<div class="ccg-form-group-md"><label class="ccg-form-label">Network</label><select class="ccg-form-select" id="ccg-network">'+no+'</select></div>'+
                     '</div>'+
                     '<div class="ccg-form-row ccg-row-meta">'+
-                        '<div class="ccg-form-group" style="flex:1 1 auto"><label class="ccg-form-label">Color / Skin</label><div class="ccg-colors">'+cb+
-                            '<label class="ccg-color-btn ccg-color-skin '+(ccg.skinImage?'active':'')+'" title="Upload skin"><span>+</span><input type="file" id="ccg-skin-input" accept=".png,.jpg,.jpeg,.webp" hidden></label>'+
+                        '<div class="ccg-form-group" style="flex:1 1 auto"><label class="ccg-form-label">Color / Skin (drop or Ctrl+V)</label><div class="ccg-colors">'+cb+
+                            '<label class="ccg-color-btn ccg-color-skin '+(ccg.skinImage?'active':'')+'" title="Upload PNG/JPG skin (or paste Ctrl+V)"><span>+</span><input type="file" id="ccg-skin-input" accept=".png,.jpg,.jpeg,.webp" hidden></label>'+
                             (ccg.skinImage?'<button class="ccg-color-btn ccg-rm-mini" id="ccg-remove-skin" title="Remove skin">×</button>':'')+
                         '</div></div>'+
                         '<div class="ccg-form-group-md" style="flex:0 0 auto"><label class="ccg-form-label">Bank Logo</label>'+
                             '<div class="ccg-logo-wrap"><label class="ccg-upload-btn '+(ccg.customLogo?'has-logo':'')+'" id="ccg-upload-label">'+(ccg.customLogo?'Logo set':'Upload Logo')+'<input type="file" id="ccg-logo-input" accept=".png,.jpg,.jpeg,.svg,.webp" hidden></label>'+
                             (ccg.customLogo?'<button class="btn btn--ghost btn--sm" id="ccg-remove-logo" title="Remove logo">×</button>':'')+'</div></div>'+
                     '</div>'+
+                    (ccg.skinImage ?
+                    '<div class="ccg-skin-bar">'+
+                        '<label class="ccg-skin-ctl"><span>Fit</span><select id="ccg-skin-fit" class="ccg-form-select">'+
+                            '<option value="cover"'+(ccg.skinFit==='cover'?' selected':'')+'>Cover</option>'+
+                            '<option value="stretch"'+(ccg.skinFit==='stretch'?' selected':'')+'>Stretch</option>'+
+                            '<option value="contain"'+(ccg.skinFit==='contain'?' selected':'')+'>Contain</option>'+
+                        '</select></label>'+
+                        '<label class="ccg-skin-ctl"><span>Zoom</span><input type="range" id="ccg-skin-zoom" min="80" max="160" step="2" value="'+ccg.skinZoom+'"></label>'+
+                        '<label class="ccg-skin-ctl"><span>Dim</span><input type="range" id="ccg-skin-dim" min="0" max="0.6" step="0.05" value="'+ccg.skinDim+'"></label>'+
+                        '<label class="ccg-skin-ctl"><span>Text</span><select id="ccg-skin-text" class="ccg-form-select">'+
+                            '<option value="light"'+(ccg.skinText==='light'?' selected':'')+'>Light</option>'+
+                            '<option value="dark"'+(ccg.skinText==='dark'?' selected':'')+'>Dark</option>'+
+                        '</select></label>'+
+                        '<button type="button" class="btn btn--ghost btn--sm" id="ccg-skin-reset">Reset</button>'+
+                    '</div>' : '')+
                 '</div>'+
                 '<div class="ccg-prompt-box">'+
                     '<div class="ccg-prompt-head">'+
@@ -168,13 +225,63 @@ function _ccgBindEvents() {
     el=document.getElementById('ccg-network'); if(el)el.addEventListener('change',function(e){ccg.cardNetwork=e.target.value;lu();});
     el=document.getElementById('ccg-date-layout'); if(el)el.addEventListener('change',function(e){ccg.dateLayout=e.target.value;lu();});
 
-    area.querySelectorAll('[data-ccg-color]').forEach(function(b){b.addEventListener('click',function(){ccg.colorScheme=b.dataset.ccgColor;ccg.skinImage=null;_renderCreditCardGenerator();});});
+    area.querySelectorAll('[data-ccg-color]').forEach(function(b){b.addEventListener('click',function(){ccg.colorScheme=b.dataset.ccgColor;ccg.skinImage=null;_ccgSaveSkin(ccg);_renderCreditCardGenerator();});});
 
     el=document.getElementById('ccg-logo-input'); if(el)el.addEventListener('change',function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){ccg.customLogo=ev.target.result;_renderCreditCardGenerator();toast('Logo uploaded!','success');};r.readAsDataURL(f);});
     el=document.getElementById('ccg-remove-logo'); if(el)el.addEventListener('click',function(){ccg.customLogo=null;_renderCreditCardGenerator();});
 
-    el=document.getElementById('ccg-skin-input'); if(el)el.addEventListener('change',function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){ccg.skinImage=ev.target.result;_renderCreditCardGenerator();toast('Skin applied!','success');};r.readAsDataURL(f);});
-    el=document.getElementById('ccg-remove-skin'); if(el)el.addEventListener('click',function(){ccg.skinImage=null;_renderCreditCardGenerator();});
+    function applySkinFile(file) {
+        if (!file || !/^image\//i.test(file.type)) return;
+        var r = new FileReader();
+        r.onload = function(ev) {
+            ccg.skinImage = ev.target.result;
+            _ccgSaveSkin(ccg);
+            _renderCreditCardGenerator();
+            toast('Skin applied!','success');
+        };
+        r.readAsDataURL(file);
+    }
+
+    el=document.getElementById('ccg-skin-input'); if(el)el.addEventListener('change',function(e){applySkinFile(e.target.files[0]);});
+    el=document.getElementById('ccg-remove-skin'); if(el)el.addEventListener('click',function(){ccg.skinImage=null;_ccgSaveSkin(ccg);_renderCreditCardGenerator();});
+    el=document.getElementById('ccg-skin-fit'); if(el)el.addEventListener('change',function(e){ccg.skinFit=e.target.value;_ccgSaveSkin(ccg);lu();});
+    el=document.getElementById('ccg-skin-zoom'); if(el)el.addEventListener('input',function(e){ccg.skinZoom=Number(e.target.value)||100;_ccgSaveSkin(ccg);lu();});
+    el=document.getElementById('ccg-skin-dim'); if(el)el.addEventListener('input',function(e){ccg.skinDim=Number(e.target.value)||0;_ccgSaveSkin(ccg);lu();});
+    el=document.getElementById('ccg-skin-text'); if(el)el.addEventListener('change',function(e){ccg.skinText=e.target.value;_ccgSaveSkin(ccg);lu();});
+    el=document.getElementById('ccg-skin-reset'); if(el)el.addEventListener('click',function(){ccg.skinFit='cover';ccg.skinZoom=100;ccg.skinDim=0;ccg.skinText='light';_ccgSaveSkin(ccg);_renderCreditCardGenerator();});
+
+    var prevEl = area.querySelector('.ccg-preview');
+    if (prevEl) {
+        prevEl.addEventListener('dragover', function(e){ e.preventDefault(); prevEl.classList.add('ccg-drop-over'); });
+        prevEl.addEventListener('dragleave', function(){ prevEl.classList.remove('ccg-drop-over'); });
+        prevEl.addEventListener('drop', function(e){ e.preventDefault(); prevEl.classList.remove('ccg-drop-over'); if (e.dataTransfer && e.dataTransfer.files[0]) applySkinFile(e.dataTransfer.files[0]); });
+    }
+    if (!window.__ccgPasteBound) {
+        window.__ccgPasteBound = true;
+        document.addEventListener('paste', function(e) {
+            if (typeof STATE === 'undefined' || STATE.currentView !== 'gen-creditcard') return;
+            var items = e.clipboardData && e.clipboardData.items;
+            if (!items) return;
+            for (var i = 0; i < items.length; i++) {
+                if (items[i].type && items[i].type.indexOf('image/') === 0) {
+                    var f = items[i].getAsFile();
+                    if (f) {
+                        var r = new FileReader();
+                        r.onload = function(ev) {
+                            var c = _CK.generator.ccg;
+                            c.skinImage = ev.target.result;
+                            _ccgSaveSkin(c);
+                            _renderCreditCardGenerator();
+                            toast('Skin pasted from clipboard!','success');
+                        };
+                        r.readAsDataURL(f);
+                        e.preventDefault();
+                        break;
+                    }
+                }
+            }
+        });
+    }
 
     el=document.getElementById('ccg-dl-front'); if(el)el.addEventListener('click',function(){_ccgDownloadPNG('ccg-front-card','CreditCard_Front_'+Date.now()+'.png');});
     el=document.getElementById('ccg-dl-back'); if(el)el.addEventListener('click',function(){_ccgDownloadPNG('ccg-back-card','CreditCard_Back_'+Date.now()+'.png');});

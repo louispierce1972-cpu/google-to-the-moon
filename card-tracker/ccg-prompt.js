@@ -143,7 +143,10 @@
         const wear = pickVariant(WEARS, o.prevWearIndex, typeof o.seed === 'number' ? o.seed + 2 : undefined);
 
         const typeParts = [card.cardType, card.cardLevel].filter(Boolean).map(x => String(x).toLowerCase());
-        const cardDesc = typeParts.length ? `${finish} ${typeParts.join(' ')} card` : `${finish} credit card`;
+        const hasSkin = !!card.skinImage;
+        const cardDesc = hasSkin
+            ? `custom-printed PVC${typeParts.length ? ' ' + typeParts.join(' ') : ' credit'} card from the attached reference card image`
+            : (typeParts.length ? `${finish} ${typeParts.join(' ')} card` : `${finish} credit card`);
 
         const elements = [
             `exact card number "${num}"`,
@@ -153,9 +156,14 @@
         if (bank) elements.push(`issuer/bank branding "${bank}"`);
         elements.push(`contactless icon, and "${net}" logo in their proper positions`);
 
+        const skinLine = hasSkin
+            ? 'Preserve the exact custom card background artwork, colors, and graphic design from the reference card image. '
+            : '';
+
         const prompt =
             `Strict 90-degree top-down flat-lay smartphone photo of the physical ${cardDesc} centered on a ${surf.value}, ` +
             `matching the framing where the card takes up roughly half the frame width. ` +
+            skinLine +
             `Keep the ${elements.join(', ')}. ` +
             `Replace any flat/duplicated text look with realistic embossed 3D digits and letters that have subtle edge highlights and soft micro-shadows under ${light.value}. ` +
             `Add ${wear.value}, and natural iPhone camera grain with sharp focus across the whole frame. ` +
