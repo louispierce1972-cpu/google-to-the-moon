@@ -132,4 +132,52 @@ test('normalize: creates a tab when empty, fixes bad active, opens the active ta
     assert.strictEqual(r.tabs.find(t => t.id === 'a').open, false);
 });
 
+// ── Manual ordering (drag & drop in the journal) ──
+
+test('groupByFolder: manual order wins; notes without order stay on top, newest first', () => {
+    const l = [tab('a', { order: 1, created: 9 }), tab('b', { order: 0, created: 1 }),
+        tab('n1', { created: 3 }), tab('n2', { created: 7 })];
+    assert.deepStrictEqual(ids(C.groupByFolder(l, []).root), ['n2', 'n1', 'b', 'a']);
+});
+
+test('placeNotes: reorder inside the root list before / after an anchor', () => {
+    const l = [tab('a', { created: 3 }), tab('b', { created: 2 }), tab('c', { created: 1 })]; // display: a b c
+    const r1 = C.placeNotes(l, ['c'], null, 'a', false, []);
+    assert.deepStrictEqual(ids(C.groupByFolder(r1, []).root), ['c', 'a', 'b']);
+    const r2 = C.placeNotes(l, ['a'], null, 'c', true, []);
+    assert.deepStrictEqual(ids(C.groupByFolder(r2, []).root), ['b', 'c', 'a']);
+});
+
+test('placeNotes: moves into a folder at the anchor position and mirrors the folder name', () => {
+    const f = { id: 'f1', name: 'Canada' };
+    const l = [tab('x', { folderId: 'f1', created: 2 }), tab('y', { folderId: 'f1', created: 1 }), tab('r')];
+    const out = C.placeNotes(l, ['r'], f, 'y', false, ['f1']);
+    const moved = out.find(t => t.id === 'r');
+    assert.strictEqual(moved.folderId, 'f1');
+    assert.strictEqual(moved.folderName, 'Canada');
+    assert.deepStrictEqual(ids(C.groupByFolder(out, ['f1']).groups.get('f1')), ['x', 'r', 'y']);
+});
+
+test('placeNotes: no anchor appends to the end of the target; multi-select keeps relative order', () => {
+    const l = [tab('a', { created: 4 }), tab('b', { created: 3 }), tab('c', { created: 2 }), tab('d', { created: 1 })];
+    const out = C.placeNotes(l, ['b', 'a'], null, null, false, []);
+    assert.deepStrictEqual(ids(C.groupByFolder(out, []).root), ['c', 'd', 'a', 'b']);
+});
+
+test('placeNotes: back to root clears the folder and does not mutate input', () => {
+    const l = [tab('a', { folderId: 'f1', folderName: 'X' }), tab('b')];
+    const snap = JSON.stringify(l);
+    const out = C.placeNotes(l, ['a'], null, 'b', false, ['f1']);
+    assert.strictEqual(out.find(t => t.id === 'a').folderId, null);
+    assert.strictEqual(JSON.stringify(l), snap);
+});
+
+test('moveFolder: before / after another folder, no-op on self, immutable', () => {
+    const fs = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    assert.deepStrictEqual(C.moveFolder(fs, 'c', 'a', false).map(f => f.id), ['c', 'a', 'b']);
+    assert.deepStrictEqual(C.moveFolder(fs, 'a', 'c', true).map(f => f.id), ['b', 'c', 'a']);
+    assert.strictEqual(C.moveFolder(fs, 'a', 'a', true), fs);
+    assert.deepStrictEqual(fs.map(f => f.id), ['a', 'b', 'c']);
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ' — with FAILURES' : ''}`);

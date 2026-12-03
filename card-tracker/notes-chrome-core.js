@@ -85,16 +85,60 @@
 
     const stamp = t => +(t.created || t.createdAt) || 0;
 
-    /** { groups: Map(folderId → tabs), root: tabs } — each list newest first. Unknown folderIds fall to root. */
+    /**
+     * Journal display order inside one group: notes with a manual `order` (set by drag & drop) follow it;
+     * notes without one (new / never dragged) stay on top, newest first.
+     */
+    function byDisplay(a, b) {
+        const ha = Number.isFinite(a.order), hb = Number.isFinite(b.order);
+        if (!ha && !hb) return stamp(b) - stamp(a);
+        if (!ha) return -1;
+        if (!hb) return 1;
+        return a.order - b.order;
+    }
+
+    /** { groups: Map(folderId → tabs), root: tabs } — each list in display order. Unknown folderIds fall to root. */
     function groupByFolder(list, folderIds) {
         const known = new Set(folderIds);
         const groups = new Map(folderIds.map(id => [id, []]));
         const root = [];
         list.forEach(t => (t.folderId && known.has(t.folderId) ? groups.get(t.folderId) : root).push(t));
-        const byNew = (a, b) => stamp(b) - stamp(a);
-        groups.forEach(g => g.sort(byNew));
-        root.sort(byNew);
+        groups.forEach(g => g.sort(byDisplay));
+        root.sort(byDisplay);
         return { groups, root };
+    }
+
+    /**
+     * Drag & drop result: move `ids` into `folder` (null = root) at the position of `anchorId`
+     * (before it, or after it when `after`); no anchor → end of the target group.
+     * Moving notes keep their relative display order. Rewrites `order` for the whole target group.
+     */
+    function placeNotes(list, ids, folder, anchorId, after, folderIds) {
+        const moving = new Set(ids);
+        const fid = folder ? folder.id : null;
+        const g = groupByFolder(list, folderIds);
+        const display = [...folderIds.flatMap(id => g.groups.get(id) || []), ...g.root];
+        const movingOrdered = display.filter(t => moving.has(t.id));
+        const target = (fid ? g.groups.get(fid) || [] : g.root).filter(t => !moving.has(t.id));
+        let idx = anchorId ? target.findIndex(t => t.id === anchorId) : -1;
+        idx = idx < 0 ? target.length : idx + (after ? 1 : 0);
+        const seq = [...target.slice(0, idx), ...movingOrdered, ...target.slice(idx)];
+        const pos = new Map(seq.map((t, i) => [t.id, i]));
+        return list.map(t => {
+            if (moving.has(t.id)) return { ...t, folderId: fid, folderName: folder ? folder.name : null, order: pos.get(t.id) };
+            if (pos.has(t.id) && t.order !== pos.get(t.id)) return { ...t, order: pos.get(t.id) };
+            return t;
+        });
+    }
+
+    /** Reorder folder definitions: put `id` before/after `targetId`. Returns the same array on a no-op. */
+    function moveFolder(folders, id, targetId, after) {
+        if (id === targetId) return folders;
+        const m = folders.find(f => f.id === id);
+        if (!m || !folders.some(f => f.id === targetId)) return folders;
+        const rest = folders.filter(f => f.id !== id);
+        const i = rest.findIndex(f => f.id === targetId) + (after ? 1 : 0);
+        return [...rest.slice(0, i), m, ...rest.slice(i)];
     }
 
     /** Assign (or clear, with folder = null) a folder for the given ids. */
@@ -142,6 +186,6 @@
 
     return {
         isOpen, barOrder, reorder, togglePin, closeSets, plainText, isEmpty, isDisposable,
-        nextActive, applyClose, groupByFolder, setFolder, migrateArchived, missingFolders, normalize,
+        nextActive, applyClose, groupByFolder, placeNotes, moveFolder, setFolder, migrateArchived, missingFolders, normalize,
     };
 });

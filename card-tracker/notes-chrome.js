@@ -203,13 +203,41 @@
     // ── HTML ──
 
     const initials = s => Array.from(String(s).trim()).slice(0, 2).join('');
+    const F = window.NotesFlags || null;
+    const FOLDER_SVG = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M1.75 4.25a1 1 0 011-1h3.2l1.5 1.5h5.8a1 1 0 011 1v6.5a1 1 0 01-1 1H2.75a1 1 0 01-1-1z"/></svg>';
+
+    /** Title → { label, flag html } (auto-detected country or a leading flag emoji typed by the user). */
+    function titleParts(name) {
+        if (!F) return { label: name, flag: '', cc: null };
+        const a = F.analyze(name);
+        const url = a.cc ? F.flagUrl(a.cc) : null;
+        const flag = url ? `<img class="ntc-flag" src="${url}" alt="${a.cc}" title="${a.cc}" width="16" height="12" loading="lazy" onerror="this.remove()">` : '';
+        return { label: a.label || name, flag, cc: a.cc };
+    }
+
+    // card counts are cached per note content string (cheap re-renders)
+    const cardMemo = new Map();
+    function cardCount(t) {
+        if (!F) return 0;
+        const content = t.content || '';
+        const hit = cardMemo.get(t.id);
+        if (hit && hit.content === content) return hit.n;
+        const n = F.countCards(C.plainText(content));
+        cardMemo.set(t.id, { content, n });
+        return n;
+    }
+    const shortDate = ms => {
+        const d = new Date(+ms || 0);
+        return +ms ? `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}` : '';
+    };
 
     function tabHtml(t, active) {
         const name = nameOf(t);
+        const tp = titleParts(name);
         const cls = `ntc-tab${active ? ' active' : ''}${t.pinned ? ' pinned' : ''}`;
         const head = `<div class="${cls}" draggable="true" data-id="${esc(t.id)}" title="${esc(name)}">`;
-        if (t.pinned) return `${head}<span class="ntc-tab-pin">📌</span><span class="ntc-tab-ini">${esc(initials(name))}</span></div>`;
-        return `${head}<span class="ntc-tab-title">${esc(name)}</span><button class="ntc-tab-x" title="Close tab">×</button></div>`;
+        if (t.pinned) return `${head}<span class="ntc-tab-pin">📌</span>${tp.flag || `<span class="ntc-tab-ini">${esc(initials(tp.label))}</span>`}</div>`;
+        return `${head}${tp.flag}<span class="ntc-tab-title">${esc(tp.label)}</span><button class="ntc-tab-x" title="Close tab">×</button></div>`;
     }
 
     function barHtml() {
@@ -228,18 +256,28 @@
 
     function itemHtml(t) {
         const name = nameOf(t);
+        const tp = titleParts(name);
         const cls = `ntc-item${t.id === STATE.notesActiveTab ? ' active' : ''}${C.isOpen(t) ? '' : ' closed'}${ui.selected.has(t.id) ? ' sel' : ''}`;
         const mark = t.pinned ? '<span class="ntc-item-pin">📌</span>' : '<span class="ntc-dot"></span>';
-        return `<div class="${cls}" draggable="true" data-id="${esc(t.id)}" title="${esc(name)}">${mark}<span class="ntc-item-name">${esc(name)}</span><button class="ntc-more" data-more="${esc(t.id)}" title="Menu">⋯</button></div>`;
+        const n = cardCount(t);
+        const date = shortDate(t.created || t.createdAt);
+        const meta = `<span class="ntc-meta">${n ? `<span class="ntc-meta-n" title="${n} card${n === 1 ? '' : 's'}">${n}</span>` : ''}${date ? `<span class="ntc-meta-d">${date}</span>` : ''}</span>`;
+        const tip = `${name}${n ? ` · ${n} card${n === 1 ? '' : 's'}` : ''}${date ? ` · ${date}` : ''}`;
+        return `<div class="${cls}" data-id="${esc(t.id)}" title="${esc(tip)}">${mark}${tp.flag}<span class="ntc-item-name">${esc(tp.label)}</span>${meta}<button class="ntc-more" data-more="${esc(t.id)}" title="Menu">⋯</button></div>`;
     }
 
     function folderHtml(f, list) {
         const head = ui.renameFolder === f.id
             ? `<input class="ntc-finput" data-finput="${esc(f.id)}" value="${esc(f.name)}" maxlength="60" spellcheck="false">`
-            : `<span class="ntc-fname" title="${esc(f.name)}">${esc(f.name)}</span><span class="ntc-fcount">${list.length}</span><button class="ntc-more" data-fmore="${esc(f.id)}" title="Folder menu">⋯</button>`;
+            : (() => {
+                const tp = titleParts(f.name);
+                return `${tp.flag}<span class="ntc-fname" title="${esc(f.name)}">${esc(tp.label)}</span><span class="ntc-fcount">${list.length}</span>`
+                    + `<button class="ntc-more ntc-fadd" data-fadd="${esc(f.id)}" title="New note in folder">+</button>`
+                    + `<button class="ntc-more" data-fmore="${esc(f.id)}" title="Folder menu">⋯</button>`;
+            })();
         const body = f.collapsed ? '' : (list.map(itemHtml).join('') || '<div class="ntc-empty">Drop notes here</div>');
-        return `<div class="ntc-folder" data-folder="${esc(f.id)}">
-            <div class="ntc-fhead" data-fhead="${esc(f.id)}"><span class="ntc-caret">${f.collapsed ? '▸' : '▾'}</span><span class="ntc-ficon">📁</span>${head}</div>${body}</div>`;
+        return `<div class="ntc-folder${f.collapsed ? ' collapsed' : ''}" data-folder="${esc(f.id)}">
+            <div class="ntc-fhead" data-fhead="${esc(f.id)}"><span class="ntc-caret">${f.collapsed ? '▸' : '▾'}</span><span class="ntc-ficon">${FOLDER_SVG}</span>${head}</div>${body}</div>`;
     }
 
     function panelHtml() {
@@ -469,6 +507,9 @@
         }
 
         p.addEventListener('click', e => {
+            if (dnd.suppressClick) { dnd.suppressClick = false; return; }
+            const fadd = e.target.closest('[data-fadd]');
+            if (fadd) { e.stopPropagation(); newTab(fadd.dataset.fadd); return; }
             const more = e.target.closest('[data-more]');
             if (more) { e.stopPropagation(); const r = more.getBoundingClientRect(); itemMenu(r.left, r.bottom + 2, more.dataset.more); return; }
             const fmore = e.target.closest('[data-fmore]');
@@ -497,19 +538,12 @@
             if (fh) { e.preventDefault(); folderMenu(e.clientX, e.clientY, fh.dataset.fhead); }
         });
 
-        // drag notes (from the journal or from the tab bar) into folders / back to root
-        p.addEventListener('dragstart', e => {
-            const it = e.target.closest('.ntc-item');
-            if (!it) return;
-            const id = it.dataset.id;
-            ui.dragIds = ui.selected.has(id) ? [...ui.selected] : [id];
-            ui.dragBar = false;
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', id);
-            it.classList.add('dragging');
-        });
+        // Journal drag & drop uses pointer events (threshold, ghost, drop line) — see the DND section below.
+        p.addEventListener('pointerdown', dndPointerDown);
+
+        // Tabs dragged from the tab bar (HTML5 DnD) can still be dropped into a folder / the root list.
         p.addEventListener('dragover', e => {
-            if (!ui.dragIds || !e.target.closest('.ntc-list')) return;
+            if (!ui.dragBar || !ui.dragIds || !e.target.closest('.ntc-list')) return;
             e.preventDefault();
             e.dataTransfer.dropEffect = 'move';
             clearMarks();
@@ -518,14 +552,158 @@
             else list.classList.add('drop-root');
         });
         p.addEventListener('drop', e => {
-            if (!ui.dragIds || !e.target.closest('.ntc-list')) return;
+            if (!ui.dragBar || !ui.dragIds || !e.target.closest('.ntc-list')) return;
             e.preventDefault();
             const folder = e.target.closest('.ntc-folder');
             const ids = ui.dragIds;
             endDrag();
             moveTo(ids, folder ? folder.dataset.folder : null);
         });
-        p.addEventListener('dragend', endDrag);
+    }
+
+    // ── DND: pointer-based drag & drop for the journal (notes and folders) ──
+
+    const DRAG_THRESHOLD = 5; // px of movement before a press becomes a drag (plain clicks stay clicks)
+    const EDGE = 28;          // px from the list edge that triggers auto-scroll
+    const dnd = { pending: null, active: null, target: null, ghost: null, suppressClick: false, raf: 0, lastY: 0 };
+
+    function dndPointerDown(e) {
+        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (e.target.closest('button, input, textarea, .ntc-finput')) return;
+        const it = e.target.closest('.ntc-item');
+        const fh = it ? null : e.target.closest('.ntc-fhead');
+        if (!it && !fh) return;
+        dnd.pending = { x: e.clientX, y: e.clientY, kind: it ? 'note' : 'folder', id: it ? it.dataset.id : fh.dataset.fhead };
+        window.addEventListener('pointermove', dndMove);
+        window.addEventListener('pointerup', dndUp);
+        window.addEventListener('pointercancel', dndCancel);
+        window.addEventListener('keydown', dndKey, true);
+    }
+
+    function dndBegin(x, y) {
+        const p = dnd.pending;
+        const ids = p.kind === 'note' ? (ui.selected.has(p.id) && ui.selected.size > 1 ? [...ui.selected] : [p.id]) : [p.id];
+        dnd.active = { kind: p.kind, ids };
+        closeMenu();
+        const g = document.createElement('div');
+        g.className = 'ntc-ghost';
+        let label;
+        if (p.kind === 'folder') {
+            const f = folderOf(p.id);
+            label = `${FOLDER_SVG}<span>${esc(f ? f.name : 'Folder')}</span>`;
+        } else {
+            const t = find(p.id);
+            const tp = titleParts(t ? nameOf(t) : '');
+            label = `${tp.flag}<span>${esc(tp.label)}</span>${ids.length > 1 ? `<b>${ids.length}</b>` : ''}`;
+        }
+        g.innerHTML = label;
+        document.body.appendChild(g);
+        dnd.ghost = g;
+        document.body.classList.add('ntc-dragging');
+        const sel = p.kind === 'note'
+            ? ids.map(id => `.ntc-item[data-id="${CSS.escape(id)}"]`).join(',')
+            : `.ntc-folder[data-folder="${CSS.escape(p.id)}"]`;
+        document.querySelectorAll(sel).forEach(el => el.classList.add('dragging'));
+        dndPlace(x, y);
+    }
+
+    function dndMove(e) {
+        if (!dnd.pending) return;
+        if (!dnd.active) {
+            if (Math.hypot(e.clientX - dnd.pending.x, e.clientY - dnd.pending.y) < DRAG_THRESHOLD) return;
+            dndBegin(e.clientX, e.clientY);
+        }
+        e.preventDefault();
+        dndPlace(e.clientX, e.clientY);
+    }
+
+    function dndPlace(x, y) {
+        if (dnd.ghost) dnd.ghost.style.transform = `translate(${x + 14}px, ${y + 10}px)`;
+        dnd.lastY = y;
+        dnd.target = dndHit(x, y);
+        clearMarks();
+        const t = dnd.target;
+        if (t) {
+            if (t.type === 'line') t.el.classList.add(t.after ? 'drop-after' : 'drop-before');
+            else if (t.type === 'folder') t.el.classList.add('drop');
+            else if (t.type === 'root') $('ntc-list')?.classList.add('drop-root');
+            else if (t.type === 'fline') t.el.classList.add(t.after ? 'fdrop-after' : 'fdrop-before');
+        }
+        if (!dnd.raf) dnd.raf = requestAnimationFrame(dndAutoScroll);
+    }
+
+    function dndAutoScroll() {
+        dnd.raf = 0;
+        const list = $('ntc-list');
+        if (!dnd.active || !list) return;
+        const r = list.getBoundingClientRect();
+        const dy = dnd.lastY < r.top + EDGE ? -8 : dnd.lastY > r.bottom - EDGE ? 8 : 0;
+        if (dy) { list.scrollTop += dy; dnd.raf = requestAnimationFrame(dndAutoScroll); }
+    }
+
+    /** Where would the dragged thing land under (x, y)? */
+    function dndHit(x, y) {
+        const list = $('ntc-list');
+        const el = document.elementFromPoint(x, y);
+        if (!list || !el || !list.contains(el)) return null;
+        const a = dnd.active;
+        if (a.kind === 'folder') {
+            const fEl = el.closest('.ntc-folder');
+            if (!fEl || fEl.dataset.folder === a.ids[0]) return null;
+            const r = fEl.getBoundingClientRect();
+            return { type: 'fline', el: fEl, targetId: fEl.dataset.folder, after: y > r.top + r.height / 2 };
+        }
+        const item = el.closest('.ntc-item');
+        if (item) {
+            if (a.ids.includes(item.dataset.id)) return null;
+            const r = item.getBoundingClientRect();
+            const fEl = item.closest('.ntc-folder');
+            return { type: 'line', el: item, anchorId: item.dataset.id, after: y > r.top + r.height / 2, folderId: fEl ? fEl.dataset.folder : null };
+        }
+        const fEl = el.closest('.ntc-folder');
+        if (fEl) return { type: 'folder', el: fEl.querySelector('.ntc-fhead'), folderId: fEl.dataset.folder };
+        return { type: 'root', folderId: null };
+    }
+
+    function dndCleanup() {
+        window.removeEventListener('pointermove', dndMove);
+        window.removeEventListener('pointerup', dndUp);
+        window.removeEventListener('pointercancel', dndCancel);
+        window.removeEventListener('keydown', dndKey, true);
+        if (dnd.raf) cancelAnimationFrame(dnd.raf);
+        if (dnd.ghost) dnd.ghost.remove();
+        document.body.classList.remove('ntc-dragging');
+        document.querySelectorAll('.ntc-item.dragging, .ntc-folder.dragging').forEach(el => el.classList.remove('dragging'));
+        clearMarks();
+        dnd.pending = null; dnd.active = null; dnd.target = null; dnd.ghost = null; dnd.raf = 0;
+    }
+
+    function dndCancel() {
+        const wasDragging = !!dnd.active;
+        dndCleanup();
+        if (wasDragging) { dnd.suppressClick = true; setTimeout(() => { dnd.suppressClick = false; }, 0); }
+    }
+    function dndKey(e) { if (e.key === 'Escape' && dnd.active) { e.preventDefault(); e.stopPropagation(); dndCancel(); } }
+
+    function dndUp() {
+        const a = dnd.active, t = dnd.target;
+        dndCancel();
+        if (!a || !t) return;
+        if (a.kind === 'folder') {
+            const next = C.moveFolder(ui.folders, a.ids[0], t.targetId, t.after);
+            if (next !== ui.folders) { ui.folders = next; saveFolders(); refreshPanel(); }
+            return;
+        }
+        const folder = t.folderId ? folderOf(t.folderId) : null;
+        const before = a.ids.map(find).filter(Boolean);
+        const changedFolder = before.some(n => (n.folderId || null) !== (folder ? folder.id : null));
+        if (folder && folder.collapsed) { ui.folders = ui.folders.map(x => (x.id === folder.id ? { ...x, collapsed: false } : x)); saveFolders(); }
+        ui.selected.clear();
+        commit(all => C.placeNotes(all, a.ids, folder, t.type === 'line' ? t.anchorId : null, !!t.after, ui.folders.map(f => f.id)));
+        if (changedFolder) notify(folder ? `Moved to "${folder.name}"` : 'Moved to root', 'success');
+    }
+
+    function unusedWirePanelTail() {
     }
 
     function wire() {
