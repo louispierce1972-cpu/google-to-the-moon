@@ -24,6 +24,6 @@
     });
 
     window.addEventListener('resize', function () {
-        if (window.innerWidth > 860 && app.classList.contains('nav-open')) setOpen(false);
+        if (window.innerWidth >= 600 && app.classList.contains('nav-open')) setOpen(false);
     });
 })();

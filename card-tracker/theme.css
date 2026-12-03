@@ -48,7 +48,7 @@ input, textarea, pre, code, td, .mono,
 
 .tn-left { display: flex; align-items: center; justify-content: space-between; padding: 0 6px; min-height: 24px; }
 .tn-brand { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; color: var(--text-primary); }
-.tn-brand-mark { width: 14px; height: 14px; border-radius: 3px; background: var(--text-primary); box-shadow: inset -5px -5px 0 #555; }
+.tn-brand-mark { width: 14px; height: 14px; border-radius: 3px; background: var(--text-primary); box-shadow: inset -5px -5px 0 var(--border-focus); }
 .tn-burger { display: none; background: none; border: 1px solid var(--border-default); color: var(--text-secondary); border-radius: var(--r-sm); width: 32px; height: 30px; align-items: center; justify-content: center; cursor: pointer; }
 
 .tn-right { position: relative; display: block; }
@@ -114,8 +114,30 @@ input, textarea, pre, code, td, .mono,
 
 .main-content { flex: 1; min-width: 0; height: 100vh; background: var(--bg-primary); }
 
-/* Mobile: top bar + slide-down drawer */
-@media (max-width: 860px) {
+/* Sidebar icons */
+.tn-tab { gap: 10px; }
+.tn-ico { flex: none; opacity: 0.85; }
+.tn-tab.active .tn-ico, .tn-tab:hover .tn-ico { opacity: 1; }
+
+/* Tablet (600–900px): collapse sidebar to an icon rail; labels live in title tooltips */
+@media (min-width: 600px) and (max-width: 900px) {
+    :root { --sidebar-w: 56px; }
+    .top-nav { padding: 12px 6px 10px; align-items: center; }
+    .tn-left { justify-content: center; padding: 0; }
+    .tn-brand { gap: 0; }
+    .tn-label, .tn-right { display: none; }
+    .tn-tabs { align-items: center; width: 100%; }
+    .tn-group-label { font-size: 0; padding: 0; margin: 8px 6px; height: 1px; background: var(--border-subtle); align-self: stretch; }
+    .tn-group-label:first-child { margin-top: 2px; }
+    .tn-tab { justify-content: center; width: 40px; height: 36px; padding: 0 !important; gap: 0; }
+    .tn-tab.active { box-shadow: inset 2px 0 0 var(--text-primary); }
+    .tn-foot { width: 100%; display: flex; justify-content: center; }
+    .tn-settings-btn { justify-content: center; width: 40px; height: 36px; padding: 0 !important; gap: 0; }
+    .tn-dropdown { left: 0; width: 160px; }
+}
+
+/* Phone (<600px): top bar + slide-down drawer */
+@media (max-width: 599px) {
     .app { flex-direction: column; }
     .top-nav {
         width: 100%; min-width: 0; height: auto; padding: 0;
