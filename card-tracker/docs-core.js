@@ -9,6 +9,9 @@
     const STATE_ZIP = /^([A-Za-z]{2})\s*,?\s*(\d{5})(?:[-\s]?\d{4})?$/;
     const LABEL = /^(first\s*name|name|surname|last\s*name|address|street|apt|apartment|city|state|zip|zip\s*code|dob|date\s*of\s*birth|birth\s*date|birthday)\s*[:=]\s*(.*)$/i;
 
+    // splits "name: A surname: B" into two label pieces (label must follow whitespace)
+    const INLINE_SPLIT = /\s+(?=(?:first\s*name|name|surname|last\s*name|address|street|apt|apartment|city|state|zip|zip\s*code|dob|date\s*of\s*birth|birth\s*date|birthday)\s*[:=])/i;
+
     function isCardLine(line) {
         if (/\d{10,19}\s*\|\s*\d{1,2}\s*\|\s*\d{2,4}/.test(line)) return true;
         if (/\d+\s*\|\s*\d+\s*\|\s*\d+/.test(line)) return true;
@@ -151,10 +154,9 @@
             if (has && (cur.firstName || cur.lastName || cur.addrRaw || cur.street)) records.push(finalize(cur));
             cur = emptyDraft(); has = false;
         };
-        String(text || '').split(/\r?\n/).forEach(rawLine => {
-            let line = rawLine.trim();
+        const handleLine = (piece) => {
+            let line = piece.trim();
             if (!line) return;
-            if (isCardLine(line)) return;
             const num = line.match(/^\d{1,5}[.)]\s*(.*)$/);
             if (num && (num[1] === '' || LABEL.test(num[1]))) { flush(); line = num[1]; if (!line) return; }
             const m = line.match(LABEL);
@@ -173,12 +175,32 @@
             } else if (/,\s*[A-Za-z]{2}\s*,?\s*\d{5}/.test(line)) {
                 cur.addrRaw = line; has = true;
             }
+        };
+        String(text || '').split(/\r?\n/).forEach(rawLine => {
+            if (isCardLine(rawLine)) return;
+            rawLine.trim().split(INLINE_SPLIT).forEach(handleLine);
         });
         flush();
         return records;
     }
 
-    function normalizeRecord(r) {
+    function fullName(r) {
+        return [r.firstName, r.lastName].filter(Boolean).join(' ');
+    }
+
+    // repairs names polluted with a literal "surname:" label (e.g. from older imports)
+    function repairNames(r) {
+        const m = String(r.firstName || '').match(/^(.*?)\s*\bsurname\s*[:=]\s*(.*)$/i);
+        if (!m) return r;
+        const last = r.lastName || m[2].trim();
+        return { ...r, firstName: m[1].trim(), lastName: last, name: m[1].trim(), surname: last };
+    }
+
+    function normalizeRecord(r0) {
+        return repairNames(normalizeBase(r0));
+    }
+
+    function normalizeBase(r) {
         if (r.firstName !== undefined && r.street !== undefined) return r;
         const a = parseAddress(r.address);
         const genStreet = r.genStreet !== undefined ? r.genStreet : (r.genAddress ? parseAddress(r.genAddress).street : '');
@@ -201,7 +223,7 @@
         };
     }
 
-    const api = { isCardLine, splitStreet, parseAddress, formatAddress, parseDob, calcAge, changeHouseNumber, highlight, matches, parseBulk, normalizeRecord, toStored, escapeHtml };
+    const api = { isCardLine, splitStreet, parseAddress, formatAddress, parseDob, calcAge, changeHouseNumber, highlight, matches, parseBulk, normalizeRecord, fullName, toStored, escapeHtml };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.DocsCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

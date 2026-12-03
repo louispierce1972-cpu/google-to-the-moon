@@ -95,4 +95,20 @@ test('normalizeRecord upgrades legacy record', () => {
     assert.strictEqual(r.zip, '33101');
 });
 
+test('inline surname label on the name line', () => {
+    const r = D.parseBulk('name: EBONIE DESHAE surname: WATSON\naddress: 1742 W WALNUT ST APT B, TAMPA, FL 33607\ndob: 01.08.1977')[0];
+    assert.strictEqual(r.firstName, 'EBONIE DESHAE');
+    assert.strictEqual(r.lastName, 'WATSON');
+    assert.strictEqual(D.fullName(r), 'EBONIE DESHAE WATSON');
+    assert.strictEqual(r.zip, '33607');
+});
+
+test('normalizeRecord repairs polluted stored names', () => {
+    const r = D.normalizeRecord({ id: '1', firstName: 'EBONIE DESHAE surname: WATSON', lastName: '', street: '1 A St', apartment: '', city: 'X', state: 'FL', zip: '33607', dob: '', name: 'EBONIE DESHAE surname: WATSON', surname: '' });
+    assert.strictEqual(r.firstName, 'EBONIE DESHAE');
+    assert.strictEqual(r.lastName, 'WATSON');
+    assert.strictEqual(r.name, 'EBONIE DESHAE');
+    assert.strictEqual(r.surname, 'WATSON');
+});
+
 console.log(passed + ' tests passed');

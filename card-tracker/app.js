@@ -6135,9 +6135,8 @@ const _dcExpanded = new Set();
 
 function _dcUpgradeRecords() {
     const list = STATE.docRecords || [];
-    if (list.some(r => r.firstName === undefined || r.street === undefined)) {
-        STATE.docRecords = list.map(r => DocsCore.normalizeRecord(r));
-    }
+    const next = list.map(r => DocsCore.normalizeRecord(r));
+    if (next.some((r, i) => r !== list[i])) STATE.docRecords = next;
     return STATE.docRecords;
 }
 
@@ -6196,14 +6195,14 @@ function _dcRowHtml(r, q) {
         <div class="dc-drawer ${open ? 'open' : ''}"><div class="dc-drawer-inner"><div class="dc-grid">
             <div class="dc-card-sub">
                 <div class="dc-sub-title">Identity</div>
-                ${_dcFieldBox('First Name', r.firstName)}
-                ${_dcFieldBox('Last Name', r.lastName)}
+                ${_dcFieldBox('Full Name', DocsCore.fullName(r))}
+                <div class="dc-row-2">${_dcFieldBox('First Name', r.firstName)}${_dcFieldBox('Last Name', r.lastName)}</div>
                 <div class="dc-row-2">${_dcFieldBox('Date of Birth', r.dob)}${_dcFieldBox('Age', age === null ? '' : String(age), { display: age === null ? '' : age + ' y.o.' })}</div>
             </div>
             <div class="dc-card-sub">
                 <div class="dc-sub-title">Address${altStreet ? ' <span class="dc-alt-chip">ALT active</span>' : ''}</div>
-                ${_dcFieldBox('Street Address', altStreet || r.street, { alt: !!altStreet })}
-                ${_dcFieldBox('Apt / Suite', r.apartment)}
+                ${_dcFieldBox('Full Address', DocsCore.formatAddress(r, altStreet || r.street), { alt: !!altStreet })}
+                <div class="dc-row-street">${_dcFieldBox('Street Address', altStreet || r.street, { alt: !!altStreet })}${_dcFieldBox('Apt / Suite', r.apartment)}</div>
                 <div class="dc-row-3">${_dcFieldBox('City', r.city)}${_dcFieldBox('State', r.state)}${_dcFieldBox('ZIP', r.zip)}</div>
             </div>
         </div></div></div>
