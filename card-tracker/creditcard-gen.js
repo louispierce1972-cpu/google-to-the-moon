@@ -139,7 +139,7 @@ function _renderCreditCardGenerator() {
                     '<button type="button" class="ccg-btn" id="ccg-copy-prompt">Copy</button>'+
                 '</div>'+
             '</div>'+
-            '<textarea id="ccg-prompt-out" class="ccg-prompt-ta" rows="4" placeholder="Fill in Card Number, Name, Bank (or click Match Base) and click Generate Prompt...">'._ccgEsc(ccg.promptText||'')+'</textarea>'+
+            '<textarea id="ccg-prompt-out" class="ccg-prompt-ta" rows="4" placeholder="Fill in Card Number, Name, Bank (or click Match Base) and click Generate Prompt...">'+_ccgEsc(ccg.promptText||'')+'</textarea>'+
         '</div></div>';
 
     _ccgBindEvents();

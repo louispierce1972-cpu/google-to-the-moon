@@ -3840,6 +3840,195 @@ function _renderCleanNameTool() {
             </div>
         </div>
 
+        <div class="ck-proto-bar">
+            <span class="ck-proto-label">Type:</span>
+            <button class="ck-proto-btn" data-billtype="tepco">⚡ TEPCO Electricity</button>
+            <button class="ck-proto-btn" data-billtype="water">💧 Water Bill</button>
+            <button class="ck-proto-btn" data-billtype="creditcard">💳 Credit Card</button>
+            <button class="ck-proto-btn" data-billtype="driverlicense">🪪 Driver License</button>
+            <button class="ck-proto-btn" data-billtype="zipprocessor">📦 ZIP Processor</button>
+            <button class="ck-proto-btn" data-billtype="bankstatement">🏦 Bank Statement</button>
+            <button class="ck-proto-btn active" data-billtype="cleanname">🧹 Clean Name</button>
+        </div>
+
+        <div class="ck-workspace">
+            <div class="ck-panel ck-input-panel">
+                <div class="ck-panel-header">
+                    <span class="ck-panel-title">📥 RAW INPUT</span>
+                    <div class="ck-panel-actions">
+                        <span class="ck-count" id="cn-input-count">0 lines</span>
+                        <button class="ck-action-btn" id="cn-paste-btn" title="Paste from clipboard">📋 Paste</button>
+                        <button class="ck-action-btn ck-btn-danger" id="cn-clear-btn" title="Clear">✕</button>
+                    </div>
+                </div>
+                <textarea class="ck-textarea" id="cn-input" placeholder="Paste any messy card + name list here...
+
+Supported formats:
+
+• 5191230183255208 09 27 692
+  Name: Travis Allen
+  Surname: Jakeway
+
+• 1. Gilbey Bonachea Cabrera- 4520340098766655 10 30 563
+  2. Stuart Saward-4538264078002024 09 28 908
+
+• 5221 0082 7036 3919 09/29 279
+  Name: Jerry W. Jr
+  Surname: Lamm
+
+• Marc Joseph Lauria-5446 1475 6544 8990 04/27476
+
+All formats auto-detected • Output: clean card + cardholder name">${savedInput}</textarea>
+            </div>
+
+            <div class="ck-center-actions">
+                <button class="ck-convert-btn" id="cn-convert-btn">
+                    <span class="ck-convert-arrow">→</span>
+                    <span class="ck-convert-text">CLEAN</span>
+                </button>
+            </div>
+
+            <div class="ck-panel ck-output-panel">
+                <div class="ck-panel-header">
+                    <span class="ck-panel-title">📤 CLEAN OUTPUT</span>
+                    <div class="ck-panel-actions">
+                        <span class="ck-count ${savedCount > 0 ? 'ck-count-active' : ''}" id="cn-output-count">${savedCount} cards</span>
+                        <button class="ck-action-btn ck-btn-copy" id="cn-copy-btn" title="Copy output" ${!savedOutput ? 'disabled' : ''}>📋 Copy</button>
+                    </div>
+                </div>
+                <textarea class="ck-textarea ck-output-text" id="cn-output" readonly placeholder="Clean output will appear here...
+
+Format:
+5524890025769266 04 29 499
+Yanthuan Almenares
+
+Each card = 2 lines (card data + cardholder name)">${savedOutput}</textarea>
+            </div>
+        </div>
+    </div>`;
+
+    // ── Bind events ──
+
+    // Mode buttons
+    area.querySelectorAll('.ck-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            _CK.mode = btn.dataset.mode;
+            _updateSubHashSilent();
+            if (_CK.mode === 'glue') _renderGlue();
+            else if (_CK.mode === 'cc-glue') _renderCCGlue();
+            else if (_CK.mode === 'generator') _renderGenerator();
+            else renderChecker();
+        });
+    });
+
+    // Bill type buttons (generator sub-types)
+    area.querySelectorAll('[data-billtype]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            gen.type = btn.dataset.billtype;
+            gen.billData = null;
+            _updateSubHashSilent();
+            _renderGenerator();
+        });
+    });
+
+    // Input counting
+    const inputEl = document.getElementById('cn-input');
+    const updateInputCount = () => {
+        const c = (inputEl.value || '').split('\n').filter(l => l.trim()).length;
+        document.getElementById('cn-input-count').textContent = `${c} lines`;
+    };
+    inputEl?.addEventListener('input', updateInputCount);
+    updateInputCount();
+
+    // Paste
+    document.getElementById('cn-paste-btn')?.addEventListener('click', async () => {
+        try {
+            const text = await navigator.clipboard.readText();
+            inputEl.value = text;
+            _CK._cleanNameInput = text;
+            updateInputCount();
+            toast('Pasted from clipboard', 'success');
+        } catch { toast('Clipboard access denied', 'error'); }
+    });
+
+    // Clear
+    document.getElementById('cn-clear-btn')?.addEventListener('click', () => {
+        inputEl.value = '';
+        document.getElementById('cn-output').value = '';
+        _CK._cleanNameInput = '';
+        _CK._cleanNameOutput = '';
+        document.getElementById('cn-input-count').textContent = '0 lines';
+        document.getElementById('cn-output-count').textContent = '0 cards';
+        document.getElementById('cn-output-count').classList.remove('ck-count-active');
+        document.getElementById('cn-copy-btn').disabled = true;
+    });
+
+    // CLEAN button — the main action
+    document.getElementById('cn-convert-btn')?.addEventListener('click', () => {
+        const raw = inputEl.value.trim();
+        if (!raw) { toast('Paste card data first', 'warning'); return; }
+
+        const records = _parseCleanNameRecords(raw);
+        if (records.length === 0) { toast('No cards found in input', 'error'); return; }
+
+        // Build output: card line + name line, separated by blank line between records
+        const outputLines = records.map(r => {
+            const cardLine = `${r.card} ${r.mm} ${r.yy} ${r.cvv}`;
+            const nameLine = r.name || 'UNKNOWN';
+            return `${cardLine}\n${nameLine}`;
+        }).join('\n\n');
+
+        document.getElementById('cn-output').value = outputLines;
+        _CK._cleanNameInput = raw;
+        _CK._cleanNameOutput = outputLines;
+
+        const countEl = document.getElementById('cn-output-count');
+        countEl.textContent = `${records.length} cards`;
+        countEl.classList.add('ck-count-active');
+        document.getElementById('cn-copy-btn').disabled = false;
+
+        toast(`${records.length} cards cleaned!`, 'success');
+    });
+
+    // Copy
+    document.getElementById('cn-copy-btn')?.addEventListener('click', () => {
+        const text = document.getElementById('cn-output').value;
+        if (!text) { toast('Nothing to copy', 'warning'); return; }
+        navigator.clipboard.writeText(text).then(() => {
+            const c = text.split('\n').filter(l => l.trim()).length;
+            toast(`Copied ${Math.floor(c / 2)} cards!`, 'success');
+        }).catch(() => {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            toast('Copied!', 'success');
+        });
+    });
+}
+
+function _renderGenerator() {
+    // Route to Credit Card generator
+    if (_CK.generator.type === 'creditcard') { _renderCreditCardGenerator(); return; }
+    // Route to Driver License generator
+    if (_CK.generator.type === 'driverlicense') { _renderDriverLicenseGenerator(); return; }
+    // Route to ZIP Processor
+    // Route to Bank Statement generator
+    if (_CK.generator.type === 'bankstatement') { _renderBankStatementGenerator(); return; }
+    if (_CK.generator.type !== 'water' && _CK.generator.type !== 'tepco') _CK.generator.type = 'tepco';
+
+    const area = document.getElementById('content-area');
+    const bar = document.getElementById('stats-bar');
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    const gen = _CK.generator;
+    const prefectures = ['Tokyo', 'Osaka', 'Kanagawa', 'Saitama', 'Chiba', 'Aichi', 'Hokkaido', 'Fukuoka', 'Hyogo', 'Kyoto', 'Shizuoka', 'Hiroshima', 'Miyagi', 'Niigata', 'Nagano'];
+
+    area.innerHTML = `
+    <div class="ck-container">
+
         <div class="ck-header"><div class="ck-title"><span class="ck-icon">${gen.type === 'water' ? '💧' : '⚡'}</span><span>${gen.type === 'water' ? 'WATER BILL GENERATOR' : 'TEPCO ELECTRICITY GENERATOR'}</span></div></div>
 
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px;padding:6px 10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);border-radius:6px">
