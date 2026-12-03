@@ -6179,7 +6179,7 @@ function _dcRowHtml(r, q) {
         <div class="dc-main">
             <input type="checkbox" class="row-select-cb" data-card-id="${eid}" ${sel ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleCardSelect('${eid}',this.checked)">
             <div class="dc-info">
-                <div class="dc-name"><span class="dc-nl">Name:</span> <span class="dc-nv">${H(r.firstName)}</span>&nbsp;&nbsp;<span class="dc-nl">Surname:</span> <span class="dc-nv">${H(r.lastName)}</span>${age !== null ? ` <span class="dc-age">${age} y.o.</span>` : ''}</div>
+                <div class="dc-name"><span class="dc-nl">name:</span> <span class="dc-nv">${H(r.firstName)}</span> <span class="dc-nl">surname:</span> <span class="dc-nv">${H(r.lastName)}</span>${age !== null ? ` <span class="dc-age">${age} y.o.</span>` : ''}</div>
                 <div class="dc-addr">${addrHtml}</div>
                 ${altLine ? `<div class="dc-gen-addr"><span class="dc-gen-tag">ALT</span> ${DocsCore.escapeHtml(altLine)} <span class="dc-copy-mini" data-copy="${DocsCore.escapeHtml(altLine)}" onclick="event.stopPropagation();_dcCopyText(this.dataset.copy)">&#x2398;</span></div>` : ''}
                 <div class="dc-dob">DOB: ${H(r.dob)}</div>
@@ -6197,7 +6197,7 @@ function _dcRowHtml(r, q) {
         <div class="dc-drawer ${open ? 'open' : ''}"><div class="dc-drawer-inner"><div class="dc-grid">
             <div class="dc-card-sub">
                 <div class="dc-sub-title">Identity</div>
-                ${_dcFieldBox('Full Name', DocsCore.fullName(r))}
+                ${_dcFieldBox('Full Name', DocsCore.labeledName(r))}
                 <div class="dc-row-2">${_dcFieldBox('First Name', r.firstName)}${_dcFieldBox('Last Name', r.lastName)}</div>
                 <div class="dc-row-2">${_dcFieldBox('Date of Birth', r.dob)}${_dcFieldBox('Age', age === null ? '' : String(age), { display: age === null ? '' : age + ' y.o.' })}</div>
             </div>

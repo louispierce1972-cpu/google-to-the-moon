@@ -1,4 +1,4 @@
-﻿// Unit tests for docs-core.js. Run: node docs-core.test.js
+// Unit tests for docs-core.js. Run: node docs-core.test.js
 'use strict';
 const assert = require('assert');
 const D = require('./docs-core.js');
@@ -142,6 +142,10 @@ test('sortRecords modes are stable and non-mutating', () => {
     assert.strictEqual(ids('most'), 'cadbe');
     assert.strictEqual(ids('leastV'), 'bceda');
     assert.strictEqual(L.map(r => r.id).join(''), 'abcde');
+});
+
+test('labeledName format', () => {
+    assert.strictEqual(D.labeledName({ firstName: 'EBONIE DESHAE', lastName: 'WATSON' }), 'name: EBONIE DESHAE surname: WATSON');
 });
 
 console.log(passed + ' tests passed');

@@ -184,6 +184,10 @@
         return records;
     }
 
+    function labeledName(r) {
+        return 'name: ' + (r.firstName || '') + ' surname: ' + (r.lastName || '');
+    }
+
     function fullName(r) {
         return [r.firstName, r.lastName].filter(Boolean).join(' ');
     }
@@ -247,7 +251,7 @@
         };
     }
 
-    const api = { isCardLine, splitStreet, parseAddress, formatAddress, parseDob, calcAge, changeHouseNumber, highlight, matches, parseBulk, normalizeRecord, fullName, bumpCount, sortRecords, usage, toStored, escapeHtml };
+    const api = { isCardLine, splitStreet, parseAddress, formatAddress, parseDob, calcAge, changeHouseNumber, highlight, matches, parseBulk, normalizeRecord, fullName, labeledName, bumpCount, sortRecords, usage, toStored, escapeHtml };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.DocsCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
