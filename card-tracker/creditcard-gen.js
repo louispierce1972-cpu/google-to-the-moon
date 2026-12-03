@@ -128,6 +128,18 @@ function _renderCreditCardGenerator() {
         '<div class="ccg-preview">'+
             '<div><div class="ccg-card-label">FRONT</div>'+_ccgRenderFront(ccg)+'</div>'+
             '<div><div class="ccg-card-label">BACK</div>'+_ccgRenderBack(ccg)+'</div>'+
+        '</div>'+
+        '<div class="ccg-prompt-box">'+
+            '<div class="ccg-prompt-head">'+
+                '<span class="ccg-prompt-title">NANOBANANA PROMPT</span>'+
+                (ccg.matchedInfo?'<span class="ccg-match-badge">'+_ccgEsc(ccg.matchedInfo)+'</span>':'')+
+                '<div class="ccg-prompt-actions">'+
+                    '<button type="button" class="ccg-btn" id="ccg-match-base" title="Match BIN with loaded Parser / BIN database">Match Base</button>'+
+                    '<button type="button" class="ccg-btn ccg-btn-primary" id="ccg-gen-prompt" title="Generate a new realistic prompt variation">Generate Prompt</button>'+
+                    '<button type="button" class="ccg-btn" id="ccg-copy-prompt">Copy</button>'+
+                '</div>'+
+            '</div>'+
+            '<textarea id="ccg-prompt-out" class="ccg-prompt-ta" rows="4" placeholder="Fill in Card Number, Name, Bank (or click Match Base) and click Generate Prompt...">'._ccgEsc(ccg.promptText||'')+'</textarea>'+
         '</div></div>';
 
     _ccgBindEvents();
@@ -162,6 +174,76 @@ function _ccgBindEvents() {
 
     el=document.getElementById('ccg-dl-front'); if(el)el.addEventListener('click',function(){_ccgDownloadPNG('ccg-front-card','CreditCard_Front_'+Date.now()+'.png');});
     el=document.getElementById('ccg-dl-back'); if(el)el.addEventListener('click',function(){_ccgDownloadPNG('ccg-back-card','CreditCard_Back_'+Date.now()+'.png');});
+
+    function runPromptGen() {
+        if (!window.CCGPrompt) { toast('Prompt helper not loaded', 'error'); return; }
+        var res = window.CCGPrompt.buildPrompt(ccg, {
+            prevIndex: ccg._prevSurf,
+            prevLightIndex: ccg._prevLight,
+            prevWearIndex: ccg._prevWear
+        });
+        ccg._prevSurf = res.surfaceIndex;
+        ccg._prevLight = res.lightIndex;
+        ccg._prevWear = res.wearIndex;
+        ccg.promptText = res.prompt;
+        var out = document.getElementById('ccg-prompt-out');
+        if (out) out.value = res.prompt;
+    }
+
+    function applyBaseMatch(m) {
+        if (!m) return false;
+        if (m.bank) ccg.bankName = m.bank;
+        if (m.network) ccg.cardNetwork = m.network;
+        ccg.cardType = m.type || '';
+        ccg.cardLevel = m.level || '';
+        ccg.matchedInfo = [m.bank, m.type, m.level, m.country].filter(Boolean).join(' · ') || ('BIN ' + m.bin);
+        runPromptGen();
+        _renderCreditCardGenerator();
+        toast('Matched: ' + ccg.matchedInfo, 'success');
+        return true;
+    }
+
+    el=document.getElementById('ccg-prompt-out'); if(el)el.addEventListener('input',function(e){ccg.promptText=e.target.value;});
+    el=document.getElementById('ccg-gen-prompt'); if(el)el.addEventListener('click',function(){runPromptGen(); toast('New prompt generated','success');});
+    el=document.getElementById('ccg-copy-prompt'); if(el)el.addEventListener('click',function(){
+        var txt = (document.getElementById('ccg-prompt-out')||{}).value || ccg.promptText || '';
+        if (!txt.trim()) { toast('Generate a prompt first','info'); return; }
+        navigator.clipboard.writeText(txt).then(function(){ toast('Prompt copied!','success'); });
+    });
+    el=document.getElementById('ccg-match-base'); if(el)el.addEventListener('click',function(){
+        if (!window.CCGPrompt) return;
+        var digits = String(ccg.cardNumber||'').replace(/\D/g,'');
+        if (digits.length < 6) { toast('Enter at least 6 digits of card number','error'); return; }
+        var ws = []; try { ws = JSON.parse(localStorage.getItem('ct_bw_records')||'[]'); } catch(e){}
+        var hit = window.CCGPrompt.matchBinInSources(digits, {
+            parserCards: typeof PARSER_STATE!=='undefined' ? PARSER_STATE.collected : [],
+            parserClean: typeof PARSER_STATE!=='undefined' ? PARSER_STATE._cleanCollected : [],
+            stateCards: typeof STATE!=='undefined' ? STATE.cards : [],
+            workspaceRecords: ws,
+            binCache: typeof BIN_CACHE!=='undefined' ? BIN_CACHE : {}
+        });
+        if (applyBaseMatch(hit)) return;
+        if (typeof lookupBin === 'function') {
+            toast('Checking BIN database...','info');
+            lookupBin(digits.slice(0,6)).then(function(info){
+                if (!info || info.error || (!info.bank && !info.brand && !info.type)) {
+                    toast('BIN not found in base','warning');
+                    return;
+                }
+                applyBaseMatch({
+                    bin: digits.slice(0,6),
+                    bank: info.bank || '',
+                    brand: info.brand || '',
+                    network: window.CCGPrompt.normNetwork(info.brand),
+                    type: info.type || '',
+                    level: info.level || '',
+                    country: info.country || ''
+                });
+            }).catch(function(){ toast('BIN lookup failed','error'); });
+        } else {
+            toast('BIN not found in loaded base','warning');
+        }
+    });
 }
 
 function _ccgDownloadPNG(id,fn){

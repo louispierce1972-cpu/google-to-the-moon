@@ -441,3 +441,32 @@ button:disabled { cursor: not-allowed; }
     border: 1px solid var(--border-default); background: var(--bg-secondary);
     color: var(--text-muted); font-size: 10px; font-weight: 600; font-family: var(--font-mono) !important;
 }
+
+/* ---------- 8. CREDIT CARD NANOBANANA PROMPT BOX ---------- */
+.ccg-prompt-box {
+    margin-top: 14px; padding: 12px 14px; border-radius: var(--r-lg);
+    background: var(--bg-secondary); border: 1px solid var(--border-subtle);
+    display: flex; flex-direction: column; gap: 8px;
+}
+.ccg-prompt-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ccg-prompt-title {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--text-muted);
+}
+.ccg-match-badge {
+    padding: 2px 8px; border-radius: var(--r-xs); font-size: 11px; font-weight: 600;
+    background: var(--green-bg); border: 1px solid var(--green-line); color: var(--green);
+    font-family: var(--font-mono) !important;
+}
+.ccg-prompt-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ccg-btn-primary {
+    background: var(--accent) !important; color: var(--on-accent) !important;
+    border-color: var(--accent) !important; font-weight: 600;
+}
+.ccg-btn-primary:hover { background: var(--accent-hover) !important; }
+.ccg-prompt-ta {
+    width: 100%; box-sizing: border-box; resize: vertical; min-height: 88px;
+    padding: 10px 12px; border-radius: var(--r-md);
+    background: var(--bg-primary); border: 1px solid var(--border-default);
+    color: var(--text-primary); font-family: var(--font-mono) !important; font-size: 12px; line-height: 1.5;
+}
