@@ -234,16 +234,7 @@ function _renderDriverLicenseGenerator(){
 
     area.innerHTML=
     '<div class="ck-container">'+
-        '<div class="ck-header"><div class="ck-title"><span class="ck-icon">🪪</span><span>DRIVER LICENSE GENERATOR</span></div><div class="ck-modes">'+mh+'</div></div>'+
-        '<div class="ck-proto-bar"><span class="ck-proto-label">Type:</span>'+
-            '<button class="ck-proto-btn '+(gen.type==='tepco'?'active':'')+'" data-billtype="tepco">⚡ TEPCO</button>'+
-            '<button class="ck-proto-btn '+(gen.type==='water'?'active':'')+'" data-billtype="water">💧 Water</button>'+
-            '<button class="ck-proto-btn '+(gen.type==='creditcard'?'active':'')+'" data-billtype="creditcard">💳 Credit Card</button>'+
-            '<button class="ck-proto-btn '+(gen.type==='driverlicense'?'active':'')+'" data-billtype="driverlicense">🪪 Driver License</button>'+
-            '<button class="ck-proto-btn '+(gen.type==='zipprocessor'?'active':'')+'" data-billtype="zipprocessor">📦 ZIP Processor</button>'+
-            '<button class="ck-proto-btn '+(gen.type==='bankstatement'?'active':'')+'" data-billtype="bankstatement">🏦 Bank Statement</button>'+
-            '<button class="ck-proto-btn '+(gen.type==='cleanname'?'active':'')+'" data-billtype="cleanname">🧹 Clean Name</button>'+
-        '</div>'+
+        '<div class="ck-header"><div class="ck-title"><span class="ck-icon">🪪</span><span>DRIVER LICENSE GENERATOR</span></div></div>'+
         // Batch controls
         '<div class="dl-batch-bar">'+
           '<div class="dl-batch-group"><span class="dl-batch-label">Count</span><input type="number" class="dl-batch-input" id="dl-batch-count" value="'+dl.batchCount+'" min="1" max="50"></div>'+

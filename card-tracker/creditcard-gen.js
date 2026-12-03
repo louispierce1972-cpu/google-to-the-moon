@@ -86,11 +86,8 @@ function _renderCreditCardGenerator() {
     var gen = _CK.generator, ccg = gen.ccg;
     if (!ccg.dateLayout) ccg.dateLayout = 'A';
 
-    var mi = {proxy:'🌐',bin:'🔢',card:'💳',ip:'📡',auto:'🔍',glue:'🔗','cc-glue':'🃏',generator:'📄'};
-    var ml = {proxy:'Proxy',bin:'BIN',card:'Card',ip:'IP',auto:'Auto',glue:'Glue','cc-glue':'CC Glue',generator:'Generator'};
     var nets = [{id:'visa',l:'Visa'},{id:'mastercard',l:'MasterCard'},{id:'amex',l:'AMEX'},{id:'jcb',l:'JCB'},{id:'discover',l:'Discover'},{id:'unionpay',l:'UnionPay'}];
 
-    var mh=''; for(var k in mi) mh+='<button class="ck-mode-btn '+(_CK.mode===k?'active':'')+'" data-mode="'+k+'"><span class="ck-mode-icon">'+mi[k]+'</span><span class="ck-mode-label">'+ml[k]+'</span></button>';
     var no=''; for(var i=0;i<nets.length;i++) no+='<option value="'+nets[i].id+'" '+(ccg.cardNetwork===nets[i].id?'selected':'')+'>'+nets[i].l+'</option>';
     var cb=''; for(var j=0;j<_CCG_COLOR_SCHEMES.length;j++){var c=_CCG_COLOR_SCHEMES[j]; cb+='<button class="ccg-color-btn ccg-color-'+c+' '+(ccg.colorScheme===c&&!ccg.skinImage?'active':'')+'" data-ccg-color="'+c+'" title="'+c+'"></button>';}
     var dl=''; var dlLabels={A:'A \u2014 Stacked',B:'B \u2014 Inline',C:'C \u2014 Arrow',D:'D \u2014 Expanded',E:'E \u2014 Minimal'};
@@ -98,16 +95,7 @@ function _renderCreditCardGenerator() {
 
     area.innerHTML =
     '<div class="ck-container">'+
-        '<div class="ck-header"><div class="ck-title"><span class="ck-icon">💳</span><span>CREDIT CARD GENERATOR</span></div><div class="ck-modes">'+mh+'</div></div>'+
-        '<div class="ck-proto-bar"><span class="ck-proto-label">Type:</span>'+
-            '<button class="ck-proto-btn '+(gen.type==='tepco'?'active':'')+'" data-billtype="tepco">⚡ TEPCO</button>'+
-            '<button class="ck-proto-btn '+(gen.type==='water'?'active':'')+'" data-billtype="water">💧 Water</button>'+
-            '<button class="ck-proto-btn '+(gen.type==='creditcard'?'active':'')+'" data-billtype="creditcard">💳 Credit Card</button>'+
-            '<button class="ck-proto-btn '+(gen.type==='driverlicense'?'active':'')+'" data-billtype="driverlicense">🪪 Driver License</button>'+
-            '<button class="ck-proto-btn '+(gen.type==='zipprocessor'?'active':'')+'" data-billtype="zipprocessor">📦 ZIP Processor</button>'+
-            '<button class="ck-proto-btn '+(gen.type==='bankstatement'?'active':'')+'" data-billtype="bankstatement">🏦 Bank Statement</button>'+
-            '<button class="ck-proto-btn '+(gen.type==='cleanname'?'active':'')+'" data-billtype="cleanname">🧹 Clean Name</button>'+
-        '</div>'+
+        '<div class="ck-header"><div class="ck-title"><span class="ck-icon">💳</span><span>CREDIT CARD GENERATOR</span></div></div>'+
         '<div class="ccg-form">'+
             '<div class="ccg-form-row">'+
                 '<div class="ccg-form-group"><label class="ccg-form-label">Card Number</label><input type="text" class="ccg-form-input" id="ccg-number" maxlength="19" placeholder="4242 4242 4242 4242" value="'+_ccgEsc(ccg.cardNumber)+'"></div>'+
@@ -148,9 +136,6 @@ function _renderCreditCardGenerator() {
 function _ccgBindEvents() {
     var area = document.getElementById('content-area');
     var gen = _CK.generator, ccg = gen.ccg;
-
-    area.querySelectorAll('.ck-mode-btn').forEach(function(b){b.addEventListener('click',function(){_CK.mode=b.dataset.mode;_updateSubHashSilent();if(_CK.mode==='glue')_renderGlue();else if(_CK.mode==='cc-glue')_renderCCGlue();else if(_CK.mode==='generator')_renderGenerator();else renderChecker();});});
-    area.querySelectorAll('[data-billtype]').forEach(function(b){b.addEventListener('click',function(){gen.type=b.dataset.billtype;gen.billData=null;_updateSubHashSilent();_renderGenerator();});});
 
     function lu(){
         var fw=document.getElementById('ccg-front-card'),bw=document.getElementById('ccg-back-card');
