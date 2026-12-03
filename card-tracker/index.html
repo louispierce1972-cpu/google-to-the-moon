@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="docs-records.css?v=6">
     <link rel="stylesheet" href="tokens.css?v=1">
     <link rel="stylesheet" href="components.css?v=1">
-    <link rel="stylesheet" href="theme.css?v=5">
+    <link rel="stylesheet" href="theme.css?v=6">
 </head>
 <body>
     <!-- MAIN APP -->
@@ -72,6 +72,18 @@
 
         <!-- MAIN CONTENT -->
         <main id="main-content" class="main-content">
+            <!-- TOP UTILITY BAR -->
+            <header class="ct-topbar" id="ct-topbar">
+                <span class="ct-topbar-title" id="ct-topbar-title">Workspace</span>
+                <div class="ct-topbar-actions">
+                    <button type="button" id="ct-export-btn" class="btn btn--ghost btn--sm ct-export-btn" title="Export project or current section">
+                        <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M5 7.5L8 10.5l3-3M3 13.5h10"/></svg>
+                        <span>Export</span>
+                        <span class="ct-caret">▾</span>
+                    </button>
+                </div>
+            </header>
+
             <!-- STATS BAR -->
             <div id="stats-bar" class="stats-bar"></div>
 
@@ -722,6 +734,8 @@
     <script src="bankstatement-core.js?v=3"></script>
     <script src="bankstatement-gen.js?v=12"></script>
     <script src="nav-shell.js?v=2"></script>
+    <script src="export-core.js?v=1"></script>
+    <script src="export-ui.js?v=1"></script>
 </body>
 </html>
 

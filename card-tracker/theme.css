@@ -386,3 +386,58 @@ button:disabled { cursor: not-allowed; }
 
 /* Documents empty-state & counters readability */
 .dc-btn { border-radius: var(--r-sm) !important; color: var(--text-secondary) !important; border-color: var(--border-default) !important; }
+
+/* ---------- 7. TOP UTILITY BAR & EXPORT POPOVER ---------- */
+.ct-topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    height: 36px; min-height: 36px; padding: 0 14px; flex-shrink: 0;
+    background: var(--bg-primary); border-bottom: 1px solid var(--border-subtle);
+}
+.ct-topbar-title {
+    font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+    color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ct-topbar-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.ct-export-btn { gap: 5px; color: var(--text-secondary) !important; }
+.ct-export-btn:hover { color: var(--text-primary) !important; }
+.ct-caret { font-size: 10px; opacity: 0.65; }
+
+.ct-local-exp { display: inline-flex !important; align-items: center; gap: 5px; }
+.dc-toolbar .ct-local-exp { height: 28px; padding: 0 9px; font-size: 11.5px; }
+.ntc-bar-tools .ct-local-exp { height: 26px; padding: 0 8px; }
+
+.ct-exp-menu {
+    position: fixed; z-index: 10050; min-width: 248px; max-width: 310px;
+    padding: 6px; border-radius: var(--r-md);
+    background: var(--bg-elevated); border: 1px solid var(--border-default);
+    box-shadow: var(--shadow-lg); font-family: var(--font-sans); font-size: 12px;
+}
+.ct-exp-head {
+    padding: 4px 8px 3px; font-size: 10px; font-weight: 600; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--text-dim);
+}
+.ct-exp-sep { height: 1px; background: var(--border-subtle); margin: 5px 2px; }
+.ct-exp-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 4px 8px; border-radius: var(--r-sm);
+}
+.ct-exp-row:hover { background: var(--bg-hover); }
+.ct-exp-lbl { color: var(--text-secondary); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-exp-pills { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.ct-exp-fmt {
+    padding: 2px 7px; border-radius: var(--r-xs);
+    border: 1px solid var(--border-default); background: var(--bg-secondary);
+    color: var(--text-secondary); font-size: 10.5px; font-weight: 600; cursor: pointer;
+    font-family: var(--font-mono) !important;
+}
+.ct-exp-fmt:hover { border-color: var(--border-focus); color: var(--text-primary); background: var(--bg-active); }
+.ct-exp-full {
+    display: flex; align-items: center; justify-content: space-between; width: 100%;
+    padding: 2px 0; background: none; border: none; color: var(--text-primary);
+    font-size: 12px; font-weight: 500; cursor: pointer; text-align: left;
+}
+.ct-exp-badge {
+    padding: 1px 6px; border-radius: var(--r-xs);
+    border: 1px solid var(--border-default); background: var(--bg-secondary);
+    color: var(--text-muted); font-size: 10px; font-weight: 600; font-family: var(--font-mono) !important;
+}
