@@ -15,6 +15,17 @@
     const notify = (m, t) => (typeof toast === 'function' ? toast(m, t) : console.log('[Notes]', m));
     const K = { folders: 'ct_notes_folders_v2', panel: 'ct_notes_panel_v2', scope: 'ct_notes_scope_v1', migrated: 'ct_notes_chrome_migrated' };
     const ARCHIVE_ID = 'fld-archive';
+    const ITEM_COLORS = [
+        { label: 'Red', color: '#ef4444' },
+        { label: 'Orange', color: '#f97316' },
+        { label: 'Yellow', color: '#eab308' },
+        { label: 'Green', color: '#22c55e' },
+        { label: 'Blue', color: '#3b82f6' },
+        { label: 'Purple', color: '#a855f7' },
+        { label: 'Cyan', color: '#06b6d4' },
+        { label: 'Pink', color: '#ec4899' },
+        { label: 'White', color: '#f1f5f9' },
+    ];
     const readJson = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
     const writeJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn('[Notes] storage', e); } };
 
@@ -289,6 +300,17 @@
         notify(`Folder "${f.name}" removed — its notes moved to root`, 'info');
     }
 
+    function setFolderColor(id, color) {
+        ui.folders = ui.folders.map(f => (f.id === id ? { ...f, color: color || null } : f));
+        saveFolders();
+        renderNotes();
+    }
+
+    function setNotesColor(ids, color) {
+        const set = new Set(ids);
+        commit(all => all.map(t => (set.has(t.id) ? { ...t, color: color || null } : t)));
+    }
+
     function setScope(nextScope) {
         const s = nextScope && nextScope !== 'all' && folderOf(nextScope) ? nextScope : 'all';
         if (typeof _saveActiveTab === 'function') _saveActiveTab();
@@ -373,10 +395,12 @@
     function tabHtml(t, active) {
         const name = nameOf(t);
         const tp = titleParts(name);
-        const cls = `ntc-tab${active ? ' active' : ''}${t.pinned ? ' pinned' : ''}`;
-        const head = `<div class="${cls}" draggable="true" data-id="${esc(t.id)}" title="${esc(name)}">`;
-        if (t.pinned) return `${head}<span class="ntc-tab-pin">📌</span>${tp.flag || `<span class="ntc-tab-ini">${esc(initials(tp.label))}</span>`}</div>`;
-        return `${head}${tp.flag}<span class="ntc-tab-title">${esc(tp.label)}</span><button class="ntc-tab-x" title="Close tab">×</button></div>`;
+        const cls = `ntc-tab${active ? ' active' : ''}${t.pinned ? ' pinned' : ''}${t.color ? ' has-color' : ''}`;
+        const cStyle = t.color ? ` style="--tab-c:${esc(t.color)}"` : '';
+        const cDot = t.color ? '<span class="ntc-tab-cdot" aria-hidden="true"></span>' : '';
+        const head = `<div class="${cls}"${cStyle} draggable="true" data-id="${esc(t.id)}" title="${esc(name)}">`;
+        if (t.pinned) return `${head}<span class="ntc-tab-pin">📌</span>${cDot}${tp.flag || `<span class="ntc-tab-ini">${esc(initials(tp.label))}</span>`}</div>`;
+        return `${head}${cDot}${tp.flag}<span class="ntc-tab-title">${esc(tp.label)}</span><button class="ntc-tab-x" title="Close tab">×</button></div>`;
     }
 
     function barHtml() {
@@ -397,16 +421,17 @@
         const name = nameOf(t);
         const tp = titleParts(name);
         const isCut = ui.clipboard?.mode === 'cut' && ui.clipboard.ids.includes(t.id);
-        const cls = `ntc-item${t.id === STATE.notesActiveTab ? ' active' : ''}${C.isOpen(t) ? '' : ' closed'}${ui.selected.has(t.id) ? ' sel' : ''}${isCut ? ' cut' : ''}`;
+        const cls = `ntc-item${t.id === STATE.notesActiveTab ? ' active' : ''}${C.isOpen(t) ? '' : ' closed'}${ui.selected.has(t.id) ? ' sel' : ''}${isCut ? ' cut' : ''}${t.color ? ' has-color' : ''}`;
+        const cStyle = t.color ? ` style="--tab-c:${esc(t.color)}"` : '';
         const mark = t.pinned ? '<span class="ntc-item-pin">📌</span>' : '<span class="ntc-dot"></span>';
         if (ui.renameNote === t.id) {
-            return `<div class="${cls}" data-id="${esc(t.id)}">${mark}<input class="ntc-finput" data-ninput="${esc(t.id)}" value="${esc(name)}" maxlength="120" spellcheck="false"></div>`;
+            return `<div class="${cls}"${cStyle} data-id="${esc(t.id)}">${mark}<input class="ntc-finput" data-ninput="${esc(t.id)}" value="${esc(name)}" maxlength="120" spellcheck="false"></div>`;
         }
         const n = cardCount(t);
         const date = shortDate(t.created || t.createdAt);
         const meta = `<span class="ntc-meta">${n ? `<span class="ntc-meta-n" title="${n} card${n === 1 ? '' : 's'}">${n}</span>` : ''}${date ? `<span class="ntc-meta-d">${date}</span>` : ''}</span>`;
         const tip = `${name}${n ? ` · ${n} card${n === 1 ? '' : 's'}` : ''}${date ? ` · ${date}` : ''}`;
-        return `<div class="${cls}" data-id="${esc(t.id)}" title="${esc(tip)}">${mark}${tp.flag}<span class="ntc-item-name">${esc(tp.label)}</span>${meta}<button class="ntc-more" data-more="${esc(t.id)}" title="Menu">⋯</button></div>`;
+        return `<div class="${cls}"${cStyle} data-id="${esc(t.id)}" title="${esc(tip)}">${mark}${tp.flag}<span class="ntc-item-name">${esc(tp.label)}</span>${meta}<button class="ntc-more" data-more="${esc(t.id)}" title="Menu">⋯</button></div>`;
     }
 
     function folderHtml(f, list) {
@@ -419,7 +444,8 @@
                     + `<button class="ntc-more" data-fmore="${esc(f.id)}" title="Folder menu">⋯</button>`;
             })();
         const body = f.collapsed ? '' : (list.map(itemHtml).join('') || '<div class="ntc-empty">Drop notes here</div>');
-        return `<div class="ntc-folder${f.collapsed ? ' collapsed' : ''}" data-folder="${esc(f.id)}">
+        const cStyle = f.color ? ` style="--fld-c:${esc(f.color)}"` : '';
+        return `<div class="ntc-folder${f.collapsed ? ' collapsed' : ''}${f.color ? ' has-color' : ''}"${cStyle} data-folder="${esc(f.id)}">
             <div class="ntc-fhead" data-fhead="${esc(f.id)}"><span class="ntc-caret">${f.collapsed ? '▸' : '▾'}</span><span class="ntc-ficon">${FOLDER_SVG}</span>${head}</div>${body}</div>`;
     }
 
@@ -491,6 +517,31 @@
         const add = (parent, it) => {
             if (!it) return;
             if (it.sep) { const s = document.createElement('div'); s.className = 'ntc-menu-sep'; parent.appendChild(s); return; }
+            if (it.colors) {
+                const hd = document.createElement('div');
+                hd.className = 'nctx-header';
+                hd.textContent = 'COLOR';
+                parent.appendChild(hd);
+                const swWrap = document.createElement('div');
+                swWrap.className = 'nctx-swatches ntc-swatches';
+                ITEM_COLORS.forEach(({ label, color }) => {
+                    const sw = document.createElement('button');
+                    sw.type = 'button';
+                    sw.className = 'nctx-swatch' + (it.current === color ? ' active' : '');
+                    sw.title = label;
+                    sw.style.background = color;
+                    sw.addEventListener('click', ev => { ev.stopPropagation(); closeMenu(); it.onPick(color); });
+                    swWrap.appendChild(sw);
+                });
+                parent.appendChild(swWrap);
+                const rm = document.createElement('button');
+                rm.type = 'button';
+                rm.className = 'nctx-remove ntc-color-remove';
+                rm.textContent = '✕ Remove color';
+                rm.addEventListener('click', ev => { ev.stopPropagation(); closeMenu(); it.onPick(null); });
+                parent.appendChild(rm);
+                return;
+            }
             const row = document.createElement('div');
             row.className = 'ntc-menu-item' + (it.disabled ? ' disabled' : '') + (it.danger ? ' danger' : '');
             row.textContent = it.label + (it.sub ? '   ▸' : '');
@@ -541,6 +592,9 @@
         const s = C.closeSets(tabs(), id);
         showMenu(e.clientX, e.clientY, [
             { label: t.pinned ? 'Unpin Tab' : 'Pin Tab', run: () => pinToggle(id) },
+            { label: 'Rename…', run: () => startNoteRename(id) },
+            { sep: true },
+            { colors: true, current: t.color || null, onPick: c => setNotesColor([id], c) },
             { sep: true },
             { label: 'Close Tab', run: () => closeTabs([id]) },
             { label: 'Close Other Tabs', disabled: !s.others.length, run: () => closeTabs(s.others, id) },
@@ -577,6 +631,8 @@
         items.push({ label: `Move to Folder${suf}`, sub: folderSub(ids) });
         if (!multi) items.push({ label: t.pinned ? 'Unpin Tab' : 'Pin Tab', run: () => pinToggle(id) });
         items.push({ sep: true });
+        items.push({ colors: true, current: multi ? null : (t.color || null), onPick: c => setNotesColor(ids, c) });
+        items.push({ sep: true });
         items.push({ label: `Delete${suf}…`, danger: true, run: () => deleteNotes(ids) });
         showMenu(x, y, items);
     }
@@ -590,6 +646,8 @@
             { label: 'Rename folder', run: () => { ui.renameFolder = id; refreshPanel(); } },
         ];
         if (hasClipboard()) items.push({ label: 'Paste into folder', run: () => pasteFromClipboard(id) });
+        items.push({ sep: true });
+        items.push({ colors: true, current: f.color || null, onPick: c => setFolderColor(id, c) });
         items.push({ sep: true });
         items.push({ label: 'Delete folder (notes move to root)', danger: true, run: () => deleteFolder(id) });
         showMenu(x, y, items);

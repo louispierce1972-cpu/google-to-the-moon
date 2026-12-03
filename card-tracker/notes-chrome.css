@@ -34,6 +34,11 @@
 /* Active tab: same height (zero vertical jump), crisp card highlight + bottom accent */
 .ntc-tab.active { height: 34px; margin: 0; background: var(--bg-active, #1a1a1a); border-color: var(--border-focus, #5a5a5a); box-shadow: inset 0 -2px 0 var(--text-primary, #ededed); color: var(--text-primary, #fff); font-weight: 600; z-index: 2; }
 
+/* Tab color accent */
+.ntc-tab-cdot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: var(--tab-c); }
+.ntc-tab.has-color { box-shadow: inset 0 -2px 0 var(--tab-c); }
+.ntc-tab.has-color.active { border-top-color: var(--tab-c) !important; box-shadow: inset 0 -2px 0 var(--tab-c) !important; }
+
 /* Pinned: compact, far left */
 .ntc-tab.pinned { min-width: 64px; max-width: none; gap: 5px; padding: 0 10px; }
 .ntc-tab.pinned.active { padding: 0 10px; }
@@ -88,6 +93,15 @@
 }
 .ntc-folder.fdrop-before::before { top: -1px; }
 .ntc-folder.fdrop-after::after { bottom: -1px; }
+.ntc-folder.has-color > .ntc-fhead { box-shadow: inset 2px 0 0 var(--fld-c); }
+.ntc-folder.has-color > .ntc-fhead .ntc-ficon { color: var(--fld-c); }
+.ntc-item.has-color .ntc-dot { background: var(--tab-c) !important; }
+.ntc-item.has-color:not(.sel):not(.active) { box-shadow: inset 2px 0 0 var(--tab-c); }
+
+/* Context menu COLOR swatches */
+.ntc-swatches { padding: 4px 8px 6px !important; gap: 6px !important; }
+.ntc-swatches .nctx-swatch.active { outline: 2px solid var(--text-primary, #fff); outline-offset: 1px; }
+.ntc-color-remove { border-top: none !important; padding: 5px 10px !important; font-size: 11px !important; }
 
 .ntc-item { position: relative; display: flex; align-items: center; gap: 6px; min-height: 26px; padding: 3px 6px 3px 12px; font-size: 12px; color: var(--text-secondary); cursor: pointer; user-select: none; box-shadow: inset 2px 0 0 transparent; min-width: 0; overflow: hidden; white-space: nowrap; }
 .ntc-folder .ntc-item { padding-left: 26px; }
