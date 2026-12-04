@@ -64,12 +64,17 @@
 
     function dateLayoutRule(exp, layout) {
         switch (layout || 'A') {
-            case 'B': return 'printed inline next to "VALID THRU" on a single line';
-            case 'C': return `formatted as "VALID THRU ▸ ${exp}"`;
-            case 'D': return `formatted as "EXPIRATION: END OF ${exp}"`;
-            case 'E': return 'minimalist without a "VALID THRU" label';
+            case 'B': return 'printed inline next to "VALID THRU" on a single line, above the cardholder name';
+            case 'C': return `formatted as "VALID THRU ▸ ${exp}" above the cardholder name`;
+            case 'D': return `formatted as "EXPIRATION: END OF ${exp}" above the cardholder name`;
+            case 'E': return 'minimalist without a "VALID THRU" label, placed above the cardholder name';
+            case 'F': return 'placed inline beside the cardholder name on the same bottom row ("VALID THRU" + date to the right of the name)';
+            case 'G': return 'placed directly below the cardholder name ("VALID THRU" stacked above the date, under the name)';
+            case 'H': return 'stacked under "GOOD THRU" above the cardholder name';
+            case 'I': return 'printed inline next to "EXP. DATE" above the cardholder name';
+            case 'J': return 'right-aligned with "VALID THRU" across from the left-aligned cardholder name';
             case 'A':
-            default:  return 'shown once cleanly stacked under "VALID THRU"';
+            default:  return 'shown once cleanly stacked under "VALID THRU", above the cardholder name';
         }
     }
 
@@ -177,11 +182,12 @@
                 ? `a woman's hand with ${skinToneText}, neat natural nails`
                 : `a man's hand with ${skinToneText}, natural skin texture and subtle knuckles`;
             const prompt =
-                `Candid casual smartphone photo taken inside a car interior, ${handDesc} holding the physical matte PVC membership card shown in the reference image near the steering wheel and door panel (or resting on the center console armrest). ` +
+                `Candid casual smartphone snapshot taken inside a car interior, ${handDesc} pinching the physical matte PVC membership card from the reference image strictly by the very bottom edge or bottom corner only — fingers MUST NOT cover, touch, or obscure the card number, expiration date, cardholder name, EMV chip, bank branding, or network logo. ` +
+                `Card is held near the steering wheel and door panel (or resting above the center console armrest) with all front details 100% unobstructed and legible. ` +
                 `Keep the exact custom card skin artwork, colors, card number '${num}', expiration date '${exp}' (${dateLayoutRule(exp, card.dateLayout)}), cardholder name '${holder}', ${bankPart}EMV chip, contactless icon, and '${net}' logo in their exact positions from the reference. ` +
-                `Realistic 3D embossed digits with subtle edge highlights and micro-scuffs on the card surface. ` +
-                `Natural imperfect mobile photography aesthetic: slight lens haze and soft bloom from cabin window light or muted phone flash, slightly soft focus and natural motion/handheld softness, shallow depth of field blurring the dark car dashboard and steering wheel in the background, visible ISO noise and slight smartphone camera compression. ` +
-                `Not overly sharp, no studio lighting, authentic unedited real-life snapshot look.`;
+                `Realistic 3D embossed digits with subtle edge highlights and light micro-scuffs on the PVC surface. ` +
+                `Authentic imperfect mobile photography aesthetic without any AI polish or studio look: slight lens haze and soft optical bloom from cabin window light or muted phone flash, slightly soft handheld focus with subtle motion softness, shallow depth of field heavily blurring the dark car dashboard, steering wheel, and cabin interior in the background, visible ISO noise/grain and mild smartphone camera compression. ` +
+                `Not overly sharp, no studio lighting, no CGI smoothness, raw unedited real-life phone photo.`;
             return {
                 prompt,
                 surfaceIndex: o.prevIndex ?? -1,

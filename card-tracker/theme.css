@@ -571,4 +571,21 @@ button:disabled { cursor: not-allowed; }
     margin-left: 0;
     padding-left: 0;
 }
-.ccg-front-bottom { align-items: flex-end; }
+.ccg-front-bottom { align-items: flex-end; gap: 10px; }
+.ccg-bottom-left.ccg-bottom-row {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 12px !important;
+}
+.ccg-bottom-left.ccg-bottom-row .ccg-holder-name { margin-top: 0; }
+.ccg-bottom-left.ccg-bottom-name-first { gap: 4px !important; }
+.ccg-bottom-left.ccg-bottom-name-first .ccg-holder-name { margin-top: 0; }
+.ccg-bottom-left.ccg-bottom-split {
+    flex-direction: row !important;
+    justify-content: space-between !important;
+    align-items: flex-end !important;
+    flex: 1 1 auto;
+    gap: 12px !important;
+}
+.ccg-bottom-left.ccg-bottom-split .ccg-holder-name { margin-top: 0; }
+.ccg-date-right { align-items: flex-end !important; text-align: right !important; }

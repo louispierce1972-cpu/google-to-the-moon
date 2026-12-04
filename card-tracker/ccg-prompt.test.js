@@ -72,16 +72,21 @@ test('buildPrompt: with skinImage preserves custom artwork from reference image'
     assert.ok(res.prompt.includes('"4297 6901 7367 0094"'));
 });
 
-test('buildPrompt: adapts expiry formatting to dateLayout A/B/C/D/E', () => {
+test('buildPrompt: adapts expiry formatting to dateLayout A/B/C/D/E/F/G/H/I/J', () => {
     const base = { cardNumber: '4297 6901 7367 0094', expiry: '12/26', holderName: 'JOHN DOE', bankName: 'Rakuten', cardNetwork: 'visa' };
     assert.ok(P.buildPrompt({ ...base, dateLayout: 'A' }, { seed: 0 }).prompt.includes('stacked under "VALID THRU"'));
     assert.ok(P.buildPrompt({ ...base, dateLayout: 'B' }, { seed: 0 }).prompt.includes('inline next to "VALID THRU"'));
     assert.ok(P.buildPrompt({ ...base, dateLayout: 'C' }, { seed: 0 }).prompt.includes('VALID THRU ▸ 12/26'));
     assert.ok(P.buildPrompt({ ...base, dateLayout: 'D' }, { seed: 0 }).prompt.includes('EXPIRATION: END OF 12/26'));
     assert.ok(P.buildPrompt({ ...base, dateLayout: 'E' }, { seed: 0 }).prompt.includes('minimalist without a "VALID THRU" label'));
+    assert.ok(P.buildPrompt({ ...base, dateLayout: 'F' }, { seed: 0 }).prompt.includes('beside the cardholder name'));
+    assert.ok(P.buildPrompt({ ...base, dateLayout: 'G' }, { seed: 0 }).prompt.includes('directly below the cardholder name'));
+    assert.ok(P.buildPrompt({ ...base, dateLayout: 'H' }, { seed: 0 }).prompt.includes('stacked under "GOOD THRU"'));
+    assert.ok(P.buildPrompt({ ...base, dateLayout: 'I' }, { seed: 0 }).prompt.includes('inline next to "EXP. DATE"'));
+    assert.ok(P.buildPrompt({ ...base, dateLayout: 'J' }, { seed: 0 }).prompt.includes('right-aligned with "VALID THRU"'));
 });
 
-test('buildPrompt: car scene generates candid car interior smartphone prompt with dateLayout, handGender and skinTone', () => {
+test('buildPrompt: car scene generates candid car interior smartphone prompt with strict bottom-edge grip, dateLayout, handGender and skinTone', () => {
     const res = P.buildPrompt({
         cardNumber: '4297 6901 7367 0094',
         expiry: '12/26',
@@ -93,16 +98,18 @@ test('buildPrompt: car scene generates candid car interior smartphone prompt wit
         handGender: 'female',
         skinTone: 'brown',
     }, { seed: 0 });
-    assert.ok(res.prompt.includes('Candid casual smartphone photo taken inside a car interior'));
+    assert.ok(res.prompt.includes('Candid casual smartphone snapshot taken inside a car interior'));
+    assert.ok(res.prompt.includes('strictly by the very bottom edge or bottom corner only'));
+    assert.ok(res.prompt.includes('fingers MUST NOT cover, touch, or obscure'));
     assert.ok(res.prompt.includes("a woman's hand with medium-dark brown skin tone, neat natural nails"));
     assert.ok(res.prompt.includes('physical matte PVC membership card'));
     assert.ok(!res.prompt.toLowerCase().includes('credit card'));
     assert.ok(res.prompt.includes("'4297 6901 7367 0094'"));
-    assert.ok(res.prompt.includes("'12/26' (formatted as \"VALID THRU ▸ 12/26\")"));
+    assert.ok(res.prompt.includes("'12/26' (formatted as \"VALID THRU ▸ 12/26\""));
     assert.ok(res.prompt.includes("'JOHN DOE'"));
     assert.ok(res.prompt.includes("bank branding 'Rakuten'"));
     assert.ok(res.prompt.includes("'VISA' logo"));
-    assert.ok(res.prompt.includes('authentic unedited real-life snapshot look.'));
+    assert.ok(res.prompt.includes('raw unedited real-life phone photo.'));
 
     const maleRes = P.buildPrompt({
         cardNumber: '4297 6901 7367 0094',

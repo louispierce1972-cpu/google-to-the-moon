@@ -12,7 +12,7 @@ var _CCG_NETWORK_LOGOS = {
 };
 
 var _CCG_COLOR_SCHEMES = ['black','gold','blue','silver','red','green'];
-var _CCG_DATE_LAYOUTS = ['A','B','C','D','E'];
+var _CCG_DATE_LAYOUTS = ['A','B','C','D','E','F','G','H','I','J'];
 
 function _ccgEsc(s){if(!s)return '';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function _ccgFmtNum(n){var d=(n||'').replace(/\D/g,'').slice(0,16);return d.replace(/(.{4})/g,'$1 ').trim();}
@@ -25,8 +25,41 @@ function _ccgDateHTML(exp, layout) {
         case 'C': return '<span class="ccg-valid-label">VALID</span><span class="ccg-date-arrow"><span class="ccg-valid-label">THRU</span> <span class="ccg-arrow">\u25B8</span> <span class="ccg-expiry">' + e + '</span></span>';
         case 'D': return '<span class="ccg-valid-label" style="font-size:6px">MONTH/YEAR</span><span class="ccg-date-expanded"><span class="ccg-valid-label">EXPIRATION: END OF</span> <span class="ccg-expiry-sm">' + e + '</span></span>';
         case 'E': return '<span class="ccg-expiry">' + e + '</span>';
+        case 'F': return '<span class="ccg-date-inline"><span class="ccg-valid-label">VALID THRU</span> <span class="ccg-expiry-sm">' + e + '</span></span>';
+        case 'G': return '<span class="ccg-valid-label">VALID THRU</span><span class="ccg-expiry">' + e + '</span>';
+        case 'H': return '<span class="ccg-valid-label">GOOD THRU</span><span class="ccg-expiry">' + e + '</span>';
+        case 'I': return '<span class="ccg-date-inline"><span class="ccg-valid-label">EXP. DATE</span> <span class="ccg-expiry-sm">' + e + '</span></span>';
+        case 'J': return '<span class="ccg-valid-label">VALID THRU</span><span class="ccg-expiry">' + e + '</span>';
         default: return '<span class="ccg-expiry">' + e + '</span>';
     }
+}
+
+function _ccgBottomHTML(ccg) {
+    var holder = _ccgEsc((ccg.holderName || 'CARDHOLDER NAME').toUpperCase());
+    var layout = ccg.dateLayout || 'A';
+    var dateHtml = _ccgDateHTML(ccg.expiry, layout);
+    if (layout === 'F') {
+        return '<div class="ccg-bottom-left ccg-bottom-row">' +
+            '<span class="ccg-holder-name">' + holder + '</span>' +
+            '<div class="ccg-date-block">' + dateHtml + '</div>' +
+        '</div>';
+    }
+    if (layout === 'G') {
+        return '<div class="ccg-bottom-left ccg-bottom-name-first">' +
+            '<span class="ccg-holder-name">' + holder + '</span>' +
+            '<div class="ccg-date-block">' + dateHtml + '</div>' +
+        '</div>';
+    }
+    if (layout === 'J') {
+        return '<div class="ccg-bottom-left ccg-bottom-split">' +
+            '<span class="ccg-holder-name">' + holder + '</span>' +
+            '<div class="ccg-date-block ccg-date-right">' + dateHtml + '</div>' +
+        '</div>';
+    }
+    return '<div class="ccg-bottom-left">' +
+        '<div class="ccg-date-block">' + dateHtml + '</div>' +
+        '<span class="ccg-holder-name">' + holder + '</span>' +
+    '</div>';
 }
 
 function _ccgSkinStyle(ccg) {
@@ -89,10 +122,7 @@ function _ccgRenderFront(ccg) {
             '<div class="ccg-chip-area"><img class="ccg-chip" src="fonts/chip.jpg" alt="Chip"></div>' +
             '<div class="ccg-card-number">'+_ccgEsc(num||'\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022')+'</div>' +
             '<div class="ccg-front-bottom">' +
-                '<div class="ccg-bottom-left">' +
-                    '<div class="ccg-date-block">'+_ccgDateHTML(ccg.expiry, ccg.dateLayout)+'</div>' +
-                    '<span class="ccg-holder-name">'+_ccgEsc(holder)+'</span>' +
-                '</div>' +
+                _ccgBottomHTML(ccg) +
                 netHtml +
             '</div>' +
         '</div></div>';
@@ -151,7 +181,18 @@ function _renderCreditCardGenerator() {
 
     var no=''; for(var i=0;i<nets.length;i++) no+='<option value="'+nets[i].id+'" '+(ccg.cardNetwork===nets[i].id?'selected':'')+'>'+nets[i].l+'</option>';
     var cb=''; for(var j=0;j<_CCG_COLOR_SCHEMES.length;j++){var c=_CCG_COLOR_SCHEMES[j]; cb+='<button class="ccg-color-btn ccg-color-'+c+' '+(ccg.colorScheme===c&&!ccg.skinImage?'active':'')+'" data-ccg-color="'+c+'" title="'+c+'"></button>';}
-    var dl=''; var dlLabels={A:'A \u2014 Stacked',B:'B \u2014 Inline',C:'C \u2014 Arrow',D:'D \u2014 Expanded',E:'E \u2014 Minimal'};
+    var dl=''; var dlLabels={
+        A:'A \u2014 Stacked',
+        B:'B \u2014 Inline',
+        C:'C \u2014 Arrow',
+        D:'D \u2014 Expanded',
+        E:'E \u2014 Minimal',
+        F:'F \u2014 Name + Date Row',
+        G:'G \u2014 Name Above Date',
+        H:'H \u2014 Good Thru',
+        I:'I \u2014 Exp. Date',
+        J:'J \u2014 Split Name / Date'
+    };
     for(var d=0;d<_CCG_DATE_LAYOUTS.length;d++){var v=_CCG_DATE_LAYOUTS[d]; dl+='<option value="'+v+'" '+(ccg.dateLayout===v?'selected':'')+'>'+dlLabels[v]+'</option>';}
 
     area.innerHTML =
