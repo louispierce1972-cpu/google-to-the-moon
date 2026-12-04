@@ -29,9 +29,9 @@
 .ntc-tabs::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 2px; }
 .ntc-tabs::-webkit-scrollbar-track { background: transparent; }
 
-.ntc-tab { position: relative; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; min-width: 100px; max-width: 260px; height: 28px; margin: 0; padding: 0 6px 0 10px; border: 1px solid var(--border-subtle, #1c1c1c); border-radius: 6px; background: var(--bg-secondary, #0a0a0a); color: var(--text-muted, #9b9b9b); font-size: 12px; font-weight: 500; cursor: pointer; user-select: none; overflow: hidden; box-sizing: border-box; transition: background .12s, color .12s, border-color .12s; }
+.ntc-tab { position: relative; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; min-width: 100px; max-width: 260px; height: 28px; margin: 0; padding: 0 6px 0 10px; border: 1px solid var(--border-subtle, #1c1c1c); border-radius: 6px; background: var(--bg-secondary, #0a0a0a); color: var(--text-muted, #9b9b9b); font-size: 12px; font-weight: 500; cursor: pointer; user-select: none; overflow: hidden; box-sizing: border-box; }
 .ntc-tab:not(.active):hover { background: var(--bg-hover, #141414); border-color: var(--border-hover, #333); color: var(--text-primary, #ededed); }
-.ntc-tab-title { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ntc-tab-title { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 .ntc-tab-input { flex: 1 1 0; min-width: 80px; width: 100%; height: 22px; padding: 0 6px; background: var(--bg-primary, #000); border: 1px solid var(--border-focus, #5a5a5a); border-radius: 4px; color: var(--text-primary, #fff); font-size: 12px; font-family: inherit; outline: none; }
 .ntc-tab-x { flex: 0 0 auto; width: 20px; height: 20px; margin-left: 2px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; padding: 0; background: transparent; border: none; border-radius: 4px; color: inherit; font-size: 13px; cursor: pointer; opacity: .55; transition: background .12s, opacity .12s, color .12s; }
 .ntc-tab:hover .ntc-tab-x, .ntc-tab.active .ntc-tab-x { opacity: .85; }

@@ -720,6 +720,8 @@
             { label: 'Close Tabs to the Right', disabled: !s.right.length, run: () => closeTabs(s.right, id) },
             { sep: true },
             { label: 'Move to Folder', sub: folderSub([id]) },
+            { sep: true },
+            { label: 'Delete…', danger: true, run: () => deleteNotes([id]) },
         ]);
     }
 
@@ -802,21 +804,13 @@
             const id = idOf(e);
             if (!id) return;
             if (e.target.closest('.ntc-tab-x')) { e.stopPropagation(); closeTabs([id]); return; }
-            if (e.detail >= 2 || ui.renameTab === id) return;
+            if (ui.renameTab === id) return;
             const cur = find(id);
-            if (id === STATE.notesActiveTab && C.isOpen(cur)) return; // already active → zero work, zero scroll jump
+            if (id === STATE.notesActiveTab && C.isOpen(cur)) return;
             activate(id);
         });
-        strip.addEventListener('mousedown', e => {
-            if (e.button === 1) { e.preventDefault(); return; }
-            if (e.detail >= 2 && !e.target.closest('.ntc-tab-x, .ntc-tab-input')) e.preventDefault();
-        });
+        strip.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
         strip.addEventListener('auxclick', e => { const id = idOf(e); if (id && e.button === 1) { e.preventDefault(); closeTabs([id]); } });
-        strip.addEventListener('dblclick', e => {
-            if (e.target.closest('.ntc-tab-x, .ntc-tab-input')) return;
-            const id = idOf(e);
-            if (id) { e.preventDefault(); e.stopPropagation(); startTabRename(id); } else newTab();
-        });
         strip.addEventListener('contextmenu', e => { const id = idOf(e); if (id) { e.preventDefault(); tabMenu(e, id); } });
         strip.addEventListener('scroll', () => { ui.tabScroll = strip.scrollLeft; });
         strip.addEventListener('wheel', e => {
