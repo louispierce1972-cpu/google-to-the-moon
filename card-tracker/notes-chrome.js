@@ -84,15 +84,18 @@
         const t = find(id);
         if (!t) return;
         if (id === STATE.notesActiveTab && C.isOpen(t)) { reveal(); return; }
-        if (!C.isOpen(t)) {
-            ui.reveal = true;
-            commit(all => ({ tabs: patch(all, [id], { open: true }), active: id }));
-            return;
-        }
         if (typeof _saveActiveTab === 'function') _saveActiveTab();
+        const wasClosed = !C.isOpen(t);
+        if (wasClosed) STATE.notesTabs = patch(tabs(), [id], { open: true });
         STATE.notesActiveTab = id;
         ui.lastActive = id;
         save();
+        if (wasClosed) {
+            refreshBar();
+            document.querySelectorAll('.ntc-item').forEach(el => {
+                if (el.dataset.id === id) el.classList.remove('closed');
+            });
+        }
         document.querySelectorAll('.ntc-tab').forEach(el => el.classList.toggle('active', el.dataset.id === id));
         document.querySelectorAll('.ntc-item').forEach(el => el.classList.toggle('active', el.dataset.id === id));
         const ed = $('notes-editor');
@@ -877,10 +880,16 @@
                 else if (input.dataset.ninput) finishNoteRename(input.dataset.ninput, ok ? input.value : '');
             };
             input.focus(); input.select();
-            input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); });
+            input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); finish(false); } });
             input.addEventListener('blur', () => finish(true));
             input.addEventListener('click', e => e.stopPropagation());
+            input.addEventListener('mousedown', e => e.stopPropagation());
+            input.addEventListener('dblclick', e => e.stopPropagation());
         }
+
+        p.addEventListener('mousedown', e => {
+            if (e.detail >= 2 && !e.target.closest('.ntc-finput, button, input')) e.preventDefault();
+        });
 
         p.addEventListener('click', e => {
             if (dnd.suppressClick) { dnd.suppressClick = false; return; }
@@ -925,10 +934,11 @@
                 $('ntc-list')?.focus({ preventScroll: true });
                 return;
             }
+            if (e.detail >= 2 || ui.renameNote === id) return;
             ui.selected.clear();
             ui.anchorId = id;
             activate(id);
-            setTimeout(() => $('ntc-list')?.focus({ preventScroll: true }), 0);
+            setTimeout(() => { if (!ui.renameNote && !ui.renameFolder) $('ntc-list')?.focus({ preventScroll: true }); }, 0);
         });
         p.addEventListener('dblclick', e => {
             const fh = e.target.closest('.ntc-fhead');
@@ -940,7 +950,11 @@
                 return;
             }
             const it = e.target.closest('.ntc-item');
-            if (it && !e.target.closest('.ntc-finput, button')) startNoteRename(it.dataset.id);
+            if (it && !e.target.closest('.ntc-finput, button')) {
+                e.preventDefault();
+                e.stopPropagation();
+                startNoteRename(it.dataset.id);
+            }
         });
         p.addEventListener('contextmenu', e => {
             const it = e.target.closest('.ntc-item');
