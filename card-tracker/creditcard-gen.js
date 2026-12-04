@@ -158,6 +158,10 @@ function _renderCreditCardGenerator() {
                         '<div class="ccg-form-group"><label class="ccg-form-label">Cardholder Name</label><input type="text" class="ccg-form-input" id="ccg-holder" placeholder="JOHN DOE" value="'+_ccgEsc(ccg.holderName)+'"></div>'+
                         '<div class="ccg-form-group"><label class="ccg-form-label">Bank Name</label><input type="text" class="ccg-form-input" id="ccg-bank" placeholder="PREMIUM BANK" value="'+_ccgEsc(ccg.bankName)+'"></div>'+
                         '<div class="ccg-form-group-md"><label class="ccg-form-label">Network</label><select class="ccg-form-select" id="ccg-network">'+no+'</select></div>'+
+                        '<div class="ccg-form-group-md"><label class="ccg-form-label">Scene / View</label><select class="ccg-form-select" id="ccg-scene-view">'+
+                            '<option value="table"'+(ccg.sceneView!=='car'?' selected':'')+'>Table (Top-Down)</option>'+
+                            '<option value="car"'+(ccg.sceneView==='car'?' selected':'')+'>Car (In Hand)</option>'+
+                        '</select></div>'+
                     '</div>'+
                     '<div class="ccg-form-row ccg-row-meta">'+
                         '<div class="ccg-form-group" style="flex:1 1 auto"><label class="ccg-form-label">Color / Skin (drop or Ctrl+V)</label><div class="ccg-colors">'+cb+
@@ -228,6 +232,7 @@ function _ccgBindEvents() {
     el=document.getElementById('ccg-bank'); if(el)el.addEventListener('input',function(e){ccg.bankName=e.target.value;lu();});
     el=document.getElementById('ccg-network'); if(el)el.addEventListener('change',function(e){ccg.cardNetwork=e.target.value;lu();});
     el=document.getElementById('ccg-date-layout'); if(el)el.addEventListener('change',function(e){ccg.dateLayout=e.target.value;lu();if(ccg.promptText)runPromptGen();});
+    el=document.getElementById('ccg-scene-view'); if(el)el.addEventListener('change',function(e){ccg.sceneView=e.target.value;if(ccg.promptText)runPromptGen();});
 
     area.querySelectorAll('[data-ccg-color]').forEach(function(b){b.addEventListener('click',function(){ccg.colorScheme=b.dataset.ccgColor;ccg.skinImage=null;_ccgSaveSkin(ccg);_renderCreditCardGenerator();});});
 

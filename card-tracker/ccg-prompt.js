@@ -55,15 +55,19 @@
         'understated executive bank-card texture with subtle linen-weave micro-embossing and soft tonal depth',
     ];
 
-    function datePhrase(exp, layout) {
+    function dateLayoutRule(exp, layout) {
         switch (layout || 'A') {
-            case 'B': return `expiration date "${exp}" (printed inline next to "VALID THRU" on a single line)`;
-            case 'C': return `expiration date "${exp}" (formatted as "VALID THRU ▸ ${exp}")`;
-            case 'D': return `expiration date "${exp}" (formatted as "EXPIRATION: END OF ${exp}")`;
-            case 'E': return `expiration date "${exp}" (minimalist without a "VALID THRU" label)`;
+            case 'B': return 'printed inline next to "VALID THRU" on a single line';
+            case 'C': return `formatted as "VALID THRU ▸ ${exp}"`;
+            case 'D': return `formatted as "EXPIRATION: END OF ${exp}"`;
+            case 'E': return 'minimalist without a "VALID THRU" label';
             case 'A':
-            default:  return `expiration date "${exp}" (shown once cleanly stacked under "VALID THRU")`;
+            default:  return 'shown once cleanly stacked under "VALID THRU"';
         }
+    }
+
+    function datePhrase(exp, layout) {
+        return `expiration date "${exp}" (${dateLayoutRule(exp, layout)})`;
     }
 
     const NETWORK_LOGO = {
@@ -158,6 +162,23 @@
         const holder = String(card.holderName || 'CARDHOLDER NAME').trim() || 'CARDHOLDER NAME';
         const bank = String(card.bankName || '').trim();
         const net = NETWORK_LOGO[card.cardNetwork] || String(card.cardNetwork || 'VISA').toUpperCase();
+
+        if (card.sceneView === 'car') {
+            const bankPart = bank ? `bank branding '${bank}', ` : '';
+            const prompt =
+                `Candid casual smartphone photo taken inside a car interior, hand holding the physical credit card shown in the reference image near the steering wheel and door panel (or resting on the center console armrest). ` +
+                `Keep the exact custom card skin artwork, colors, card number '${num}', expiration date '${exp}' (${dateLayoutRule(exp, card.dateLayout)}), cardholder name '${holder}', ${bankPart}EMV chip, contactless icon, and '${net}' logo in their exact positions from the reference. ` +
+                `Realistic 3D embossed digits with subtle edge highlights and micro-scuffs on the card surface. ` +
+                `Natural imperfect mobile photography aesthetic: slight lens haze and soft bloom from cabin window light or muted phone flash, slightly soft focus and natural motion/handheld softness, shallow depth of field blurring the dark car dashboard and steering wheel in the background, visible ISO noise and slight smartphone camera compression. ` +
+                `Not overly sharp, no studio lighting, authentic unedited real-life snapshot look.`;
+            return {
+                prompt,
+                surfaceIndex: o.prevIndex ?? -1,
+                lightIndex: o.prevLightIndex ?? -1,
+                wearIndex: o.prevWearIndex ?? -1,
+            };
+        }
+
         const finish = COLOR_FINISH[card.colorScheme] || COLOR_FINISH.silver;
 
         const surf = pickVariant(SURFACES, o.prevIndex, o.seed);
