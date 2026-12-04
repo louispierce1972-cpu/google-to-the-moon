@@ -144,7 +144,7 @@ function _renderCreditCardGenerator() {
     var toneSwatches = '';
     for (var st = 0; st < skinTones.length; st++) {
         var t = skinTones[st];
-        toneSwatches += '<button type="button" class="ccg-tone-btn'+(ccg.skinTone===t.id?' active':'')+'" data-ccg-tone="'+t.id+'" title="'+t.label+'" style="background:'+t.hex+'"></button>';
+        toneSwatches += '<button type="button" class="ccg-tone-btn'+(ccg.skinTone===t.id?' active':'')+'" data-ccg-tone="'+t.id+'" title="'+t.label+'" aria-label="'+t.label+'" style="background:'+t.hex+';width:20px;height:20px;border-radius:50%"></button>';
     }
 
     var nets = [{id:'visa',l:'Visa'},{id:'mastercard',l:'MasterCard'},{id:'amex',l:'AMEX'},{id:'jcb',l:'JCB'},{id:'discover',l:'Discover'},{id:'unionpay',l:'UnionPay'}];
