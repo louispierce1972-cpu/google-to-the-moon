@@ -6552,21 +6552,6 @@ function _buildLineNumsHTML(count, pinnedLines) {
     return html;
 }
 
-// Shift pinned line numbers when lines are added/removed at a given position
-function _shiftPinnedLines(tab, editLine, delta) {
-    if (!tab || !tab.pinnedLines || !tab.pinnedLines.length || delta === 0) return;
-    const newPinned = [];
-    for (const pin of tab.pinnedLines) {
-        if (pin < editLine) {
-            newPinned.push(pin);
-        } else {
-            const shifted = pin + delta;
-            if (shifted >= 1) newPinned.push(shifted);
-        }
-    }
-    tab.pinnedLines = newPinned;
-}
-
 function _getTabLines(editorOrTab) {
     const raw = (editorOrTab && typeof editorOrTab === 'object' && 'innerText' in editorOrTab)
         ? _getEditorText(editorOrTab)
@@ -6640,14 +6625,8 @@ function renderNotes() {
 
     const tabs = [...STATE.notesTabs];
     const content = activeTab.content || '';
-    const tabLines = _getTabLines(activeTab);
-    if (window.NotesChromeCore) {
-        const synced = NotesChromeCore.reconcilePins(activeTab, tabLines);
-        activeTab.pinnedRecords = synced.pinnedRecords;
-        activeTab.pinnedLines = synced.pinnedLines;
-    }
-    const lineCount = tabLines.length || 1;
-    const lineNumsHTML = _buildLineNumsHTML(lineCount, activeTab.pinnedLines);
+    const lineCount = 1;
+    const lineNumsHTML = '';
 
     area.innerHTML = `
         <div class="notes-container">
