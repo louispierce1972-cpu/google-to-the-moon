@@ -34,15 +34,37 @@
     ];
 
     const COLOR_FINISH = {
-        silver: 'silver brushed PVC',
-        obsidian: 'matte dark charcoal PVC',
-        navy: 'deep navy satin PVC',
-        emerald: 'deep emerald satin PVC',
-        gold: 'champagne gold metallic PVC',
-        ruby: 'deep crimson satin PVC',
-        royal: 'royal blue satin PVC',
-        slate: 'cool slate grey matte PVC',
+        silver: 'brushed anodized silver-metallic PVC with fine directional grain',
+        black: 'matte charcoal-black laminated PVC with subtle micro-pebble texture',
+        obsidian: 'matte dark charcoal laminated PVC with subtle micro-pebble texture',
+        navy: 'deep navy satin-matte PVC with fine pearl-metallic micro-grain',
+        blue: 'deep cobalt satin-matte PVC with fine metallic micro-flake',
+        emerald: 'deep emerald satin-matte PVC with subtle micro-textured finish',
+        green: 'deep forest-green satin-matte PVC with subtle micro-textured finish',
+        gold: 'champagne brushed gold metallic PVC with fine linear grain',
+        ruby: 'deep crimson satin-matte PVC with subtle micro-pebble finish',
+        red: 'deep burgundy satin-matte PVC with subtle micro-pebble finish',
+        royal: 'royal blue satin-matte PVC with fine metallic micro-grain',
+        slate: 'cool slate-grey matte-laminated PVC with fine tactile grain',
     };
+
+    const SKIN_STYLES = [
+        'minimalist modern bank-card background texture with subtle fine guilloche wave lines and satin micro-grain',
+        'premium brushed metal-look bank-card surface with delicate diagonal light falloff and subtle tactile grain',
+        'clean geometric gradient bank-card artwork with matte-satin pearl finish and fine anti-counterfeit micro-pattern',
+        'understated executive bank-card texture with subtle linen-weave micro-embossing and soft tonal depth',
+    ];
+
+    function datePhrase(exp, layout) {
+        switch (layout || 'A') {
+            case 'B': return `expiration date "${exp}" (printed inline next to "VALID THRU" on a single line)`;
+            case 'C': return `expiration date "${exp}" (formatted as "VALID THRU ▸ ${exp}")`;
+            case 'D': return `expiration date "${exp}" (formatted as "EXPIRATION: END OF ${exp}")`;
+            case 'E': return `expiration date "${exp}" (minimalist without a "VALID THRU" label)`;
+            case 'A':
+            default:  return `expiration date "${exp}" (shown once cleanly stacked under "VALID THRU")`;
+        }
+    }
 
     const NETWORK_LOGO = {
         visa: 'VISA',
@@ -150,14 +172,14 @@
 
         const elements = [
             `exact card number "${num}"`,
-            `expiration date "${exp}" (shown once cleanly under "VALID THRU")`,
+            datePhrase(exp, card.dateLayout),
             `cardholder name "${holder}"`,
         ];
         if (bank) elements.push(`issuer/bank branding "${bank}"`);
         elements.push(`contactless icon, and "${net}" logo in their proper positions`);
 
         const skinLine = hasSkin
-            ? 'Preserve the exact custom card background artwork, colors, and graphic design from the reference card image. '
+            ? 'Preserve the exact custom card background artwork, colors, and graphic design from the reference card image, translated onto real matte-satin laminated PVC (not flat digital or glossy toy plastic). '
             : '';
 
         const prompt =
@@ -165,8 +187,8 @@
             `matching the framing where the card takes up roughly half the frame width. ` +
             skinLine +
             `Keep the ${elements.join(', ')}. ` +
-            `Replace any flat/duplicated text look with realistic embossed 3D digits and letters that have subtle edge highlights and soft micro-shadows under ${light.value}. ` +
-            `Add ${wear.value}, and natural iPhone camera grain with sharp focus across the whole frame. ` +
+            `Give the card realistic physical thickness with a subtle beveled white/core edge catching light, realistic gold EMV chip with fine etched contact pads, and embossed 3D digits and letters with metallic edge highlights and crisp micro-shadows under ${light.value}. ` +
+            `Avoid any flat CG or cheap glossy plastic look; add ${wear.value}, and natural iPhone camera grain with sharp focus across the whole frame. ` +
             `No studio lighting, no shallow depth-of-field blur, no watermarks.`;
 
         return {
@@ -177,5 +199,22 @@
         };
     }
 
-    return { SURFACES, LIGHTINGS, WEARS, normNetwork, formatCardNum, matchBinInSources, buildPrompt };
+    /**
+     * Step 1 helper: generate a blank CR80 (1.586:1) bank-card skin/texture prompt
+     * for NanoBanana / ChatGPT before assembling data onto it.
+     */
+    function buildSkinPrompt(card, opts) {
+        const o = opts || {};
+        const finish = COLOR_FINISH[(card && card.colorScheme) || 'silver'] || COLOR_FINISH.silver;
+        const style = pickVariant(SKIN_STYLES, o.prevSkinIndex, o.seed);
+        const bank = card && card.bankName ? `inspired by "${String(card.bankName).trim()}" aesthetic (without any text or logo), ` : '';
+        const prompt =
+            `Flat 2D edge-to-edge blank credit card background skin/texture in exact CR80 horizontal aspect ratio (1.586:1), ` +
+            `${finish}, ${bank}${style}. ` +
+            `Strictly blank template: no card numbers, no expiry date, no cardholder name, no bank text, no EMV chip, no contactless icon, and no Visa/Mastercard logo. ` +
+            `Realistic physical material texture, no glossy plastic glare, no 3D perspective, no mockup frame, no watermarks.`;
+        return { prompt, skinIndex: style.index };
+    }
+
+    return { SURFACES, LIGHTINGS, WEARS, normNetwork, formatCardNum, matchBinInSources, buildPrompt, buildSkinPrompt };
 });

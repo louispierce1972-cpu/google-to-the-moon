@@ -72,4 +72,20 @@ test('buildPrompt: with skinImage preserves custom artwork from reference image'
     assert.ok(res.prompt.includes('"4297 6901 7367 0094"'));
 });
 
+test('buildPrompt: adapts expiry formatting to dateLayout A/B/C/D/E', () => {
+    const base = { cardNumber: '4297 6901 7367 0094', expiry: '12/26', holderName: 'JOHN DOE', bankName: 'Rakuten', cardNetwork: 'visa' };
+    assert.ok(P.buildPrompt({ ...base, dateLayout: 'A' }, { seed: 0 }).prompt.includes('stacked under "VALID THRU"'));
+    assert.ok(P.buildPrompt({ ...base, dateLayout: 'B' }, { seed: 0 }).prompt.includes('inline next to "VALID THRU"'));
+    assert.ok(P.buildPrompt({ ...base, dateLayout: 'C' }, { seed: 0 }).prompt.includes('VALID THRU ▸ 12/26'));
+    assert.ok(P.buildPrompt({ ...base, dateLayout: 'D' }, { seed: 0 }).prompt.includes('EXPIRATION: END OF 12/26'));
+    assert.ok(P.buildPrompt({ ...base, dateLayout: 'E' }, { seed: 0 }).prompt.includes('minimalist without a "VALID THRU" label'));
+});
+
+test('buildSkinPrompt: creates blank CR80 texture prompt without numbers or chips', () => {
+    const s = P.buildSkinPrompt({ bankName: 'Rakuten', colorScheme: 'silver' }, { seed: 0 });
+    assert.ok(s.prompt.includes('1.586:1'));
+    assert.ok(s.prompt.includes('no card numbers'));
+    assert.ok(s.prompt.includes('no EMV chip'));
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ' — with FAILURES' : ''}`);

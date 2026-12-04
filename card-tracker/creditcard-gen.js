@@ -127,6 +127,7 @@ function _renderCreditCardGenerator() {
     if (!ccg.skinZoom) ccg.skinZoom = 100;
     if (ccg.skinDim == null) ccg.skinDim = 0;
     if (!ccg.skinText) ccg.skinText = 'light';
+    if (!ccg.promptStep) ccg.promptStep = 'photo';
 
     var nets = [{id:'visa',l:'Visa'},{id:'mastercard',l:'MasterCard'},{id:'amex',l:'AMEX'},{id:'jcb',l:'JCB'},{id:'discover',l:'Discover'},{id:'unionpay',l:'UnionPay'}];
 
@@ -185,15 +186,18 @@ function _renderCreditCardGenerator() {
                 '</div>'+
                 '<div class="ccg-prompt-box">'+
                     '<div class="ccg-prompt-head">'+
-                        '<span class="ccg-prompt-title">NANOBANANA PROMPT</span>'+
+                        '<div class="ccg-step-tabs" role="tablist">'+
+                            '<button type="button" class="ccg-step-tab'+(ccg.promptStep==='skin'?' active':'')+'" data-ccg-step="skin" title="Step 1: blank CR80 card skin/texture prompt">1. Skin</button>'+
+                            '<button type="button" class="ccg-step-tab'+(ccg.promptStep!=='skin'?' active':'')+'" data-ccg-step="photo" title="Step 2: final realistic flat-lay photo prompt">2. Final Photo</button>'+
+                        '</div>'+
                         (ccg.matchedInfo?'<span class="ccg-match-badge">'+_ccgEsc(ccg.matchedInfo)+'</span>':'')+
                         '<div class="ccg-prompt-actions">'+
                             '<button type="button" class="btn btn--ghost btn--sm" id="ccg-match-base" title="Match BIN with loaded Parser / BIN database">Match Base</button>'+
-                            '<button type="button" class="btn btn--primary btn--sm" id="ccg-gen-prompt" title="Generate a new realistic prompt variation">Generate Prompt</button>'+
+                            '<button type="button" class="btn btn--primary btn--sm" id="ccg-gen-prompt" title="Generate a new prompt variation">Generate</button>'+
                             '<button type="button" class="btn btn--ghost btn--sm" id="ccg-copy-prompt">Copy</button>'+
                         '</div>'+
                     '</div>'+
-                    '<textarea id="ccg-prompt-out" class="ccg-prompt-ta" rows="5" placeholder="Fill in Card Number, Name, Bank (or click Match Base) and click Generate Prompt...">'+_ccgEsc(ccg.promptText||'')+'</textarea>'+
+                    '<textarea id="ccg-prompt-out" class="ccg-prompt-ta" rows="5" placeholder="Step 1: generate a blank Skin prompt -> paste into NanoBanana -> drop/Ctrl+V skin here -> Step 2: Generate Final Photo prompt...">'._ccgEsc(ccg.promptText||'')+'</textarea>'+
                 '</div>'+
             '</div>'+
             '<div class="ccg-preview">'+
@@ -223,7 +227,7 @@ function _ccgBindEvents() {
     el=document.getElementById('ccg-holder'); if(el)el.addEventListener('input',function(e){ccg.holderName=e.target.value;lu();});
     el=document.getElementById('ccg-bank'); if(el)el.addEventListener('input',function(e){ccg.bankName=e.target.value;lu();});
     el=document.getElementById('ccg-network'); if(el)el.addEventListener('change',function(e){ccg.cardNetwork=e.target.value;lu();});
-    el=document.getElementById('ccg-date-layout'); if(el)el.addEventListener('change',function(e){ccg.dateLayout=e.target.value;lu();});
+    el=document.getElementById('ccg-date-layout'); if(el)el.addEventListener('change',function(e){ccg.dateLayout=e.target.value;lu();if(ccg.promptText)runPromptGen();});
 
     area.querySelectorAll('[data-ccg-color]').forEach(function(b){b.addEventListener('click',function(){ccg.colorScheme=b.dataset.ccgColor;ccg.skinImage=null;_ccgSaveSkin(ccg);_renderCreditCardGenerator();});});
 
@@ -288,18 +292,32 @@ function _ccgBindEvents() {
 
     function runPromptGen() {
         if (!window.CCGPrompt) { toast('Prompt helper not loaded', 'error'); return; }
-        var res = window.CCGPrompt.buildPrompt(ccg, {
-            prevIndex: ccg._prevSurf,
-            prevLightIndex: ccg._prevLight,
-            prevWearIndex: ccg._prevWear
-        });
-        ccg._prevSurf = res.surfaceIndex;
-        ccg._prevLight = res.lightIndex;
-        ccg._prevWear = res.wearIndex;
+        var res;
+        if (ccg.promptStep === 'skin') {
+            res = window.CCGPrompt.buildSkinPrompt(ccg, { prevSkinIndex: ccg._prevSkin });
+            ccg._prevSkin = res.skinIndex;
+        } else {
+            res = window.CCGPrompt.buildPrompt(ccg, {
+                prevIndex: ccg._prevSurf,
+                prevLightIndex: ccg._prevLight,
+                prevWearIndex: ccg._prevWear
+            });
+            ccg._prevSurf = res.surfaceIndex;
+            ccg._prevLight = res.lightIndex;
+            ccg._prevWear = res.wearIndex;
+        }
         ccg.promptText = res.prompt;
         var out = document.getElementById('ccg-prompt-out');
         if (out) out.value = res.prompt;
     }
+
+    area.querySelectorAll('[data-ccg-step]').forEach(function(b){
+        b.addEventListener('click', function(){
+            ccg.promptStep = b.dataset.ccgStep;
+            runPromptGen();
+            _renderCreditCardGenerator();
+        });
+    });
 
     function applyBaseMatch(m) {
         if (!m) return false;
