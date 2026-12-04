@@ -84,8 +84,32 @@
         const t = find(id);
         if (!t) return;
         if (id === STATE.notesActiveTab && C.isOpen(t)) { reveal(); return; }
-        ui.reveal = true;
-        commit(all => ({ tabs: patch(all, [id], { open: true }), active: id }));
+        if (!C.isOpen(t)) {
+            ui.reveal = true;
+            commit(all => ({ tabs: patch(all, [id], { open: true }), active: id }));
+            return;
+        }
+        if (typeof _saveActiveTab === 'function') _saveActiveTab();
+        STATE.notesActiveTab = id;
+        ui.lastActive = id;
+        save();
+        document.querySelectorAll('.ntc-tab').forEach(el => el.classList.toggle('active', el.dataset.id === id));
+        document.querySelectorAll('.ntc-item').forEach(el => el.classList.toggle('active', el.dataset.id === id));
+        const ed = $('notes-editor');
+        if (ed) {
+            const content = t.content || '';
+            ed.innerHTML = content;
+            window._ntLoadedHtml = ed.innerHTML;
+            const plain = C.plainText(content);
+            const lines = (plain ? plain.split('\n').length : 1) || 1;
+            if (typeof _rebuildLineNums === 'function') _rebuildLineNums(lines);
+            const info = document.querySelector('.notes-saved-info');
+            if (info) info.textContent = `${lines} lines`;
+            ed.scrollTop = t.scrollPos || 0;
+            const nums = $('notes-line-nums');
+            if (nums) nums.scrollTop = ed.scrollTop;
+        }
+        reveal();
     }
 
     function newTab(folderId) {
@@ -155,18 +179,29 @@
         commit(all => all.map(t => (t.id === id ? { ...t, title: v, customName: true } : t)));
     }
 
+    function refreshBar() {
+        const b = document.querySelector('.ntc-bar');
+        if (!b) { rerender(); return; }
+        const strip = $('ntc-tabs');
+        const left = strip ? strip.scrollLeft : 0;
+        b.outerHTML = barHtml();
+        wireBar();
+        const s2 = $('ntc-tabs');
+        if (s2) s2.scrollLeft = left;
+    }
+
     function startTabRename(id) {
         if (!find(id)) return;
         ui.renameFolder = null;
         ui.renameNote = null;
         ui.renameTab = id;
-        rerender();
+        refreshBar();
     }
 
     function finishTabRename(id, val) {
         const v = String(val || '').trim();
         ui.renameTab = null;
-        if (!v) { rerender(); return; }
+        if (!v) { refreshBar(); return; }
         commit(all => all.map(t => (t.id === id ? { ...t, title: v, customName: true } : t)));
     }
 
@@ -292,9 +327,27 @@
     }
 
     function toggleFolder(id) {
-        ui.folders = ui.folders.map(f => (f.id === id ? { ...f, collapsed: !f.collapsed } : f));
+        let collapsed = false;
+        ui.folders = ui.folders.map(f => {
+            if (f.id !== id) return f;
+            collapsed = !f.collapsed;
+            return { ...f, collapsed };
+        });
         saveFolders();
-        refreshPanel();
+        const fEl = document.querySelector(`.ntc-folder[data-folder="${CSS.escape(id)}"]`);
+        if (!fEl) { refreshPanel(); return; }
+        fEl.classList.toggle('collapsed', collapsed);
+        const caret = fEl.querySelector('.ntc-caret');
+        if (caret) caret.textContent = collapsed ? '▸' : '▾';
+        const body = fEl.querySelector('.ntc-fbody');
+        if (body) {
+            if (collapsed) { body.innerHTML = ''; }
+            else {
+                const g = C.groupByFolder(tabs(), ui.folders.map(x => x.id));
+                const list = g.groups.get(id) || [];
+                body.innerHTML = list.map(itemHtml).join('') || '<div class="ntc-empty">Drop notes here</div>';
+            }
+        }
     }
 
     function renameFolder(id, name) {
@@ -464,7 +517,7 @@
         const body = f.collapsed ? '' : (list.map(itemHtml).join('') || '<div class="ntc-empty">Drop notes here</div>');
         const cStyle = f.color ? ` style="--fld-c:${esc(f.color)}"` : '';
         return `<div class="ntc-folder${f.collapsed ? ' collapsed' : ''}${f.color ? ' has-color' : ''}"${cStyle} data-folder="${esc(f.id)}">
-            <div class="ntc-fhead" data-fhead="${esc(f.id)}"><span class="ntc-caret">${f.collapsed ? '▸' : '▾'}</span><span class="ntc-ficon">${FOLDER_SVG}</span>${head}</div>${body}</div>`;
+            <div class="ntc-fhead" data-fhead="${esc(f.id)}"><span class="ntc-caret">${f.collapsed ? '▸' : '▾'}</span><span class="ntc-ficon">${FOLDER_SVG}</span>${head}</div><div class="ntc-fbody">${body}</div></div>`;
     }
 
     function panelHtml() {
@@ -661,6 +714,7 @@
         ui.activeFolderId = id;
         const items = [
             { label: 'New note in folder', run: () => newTab(id) },
+            { label: 'Focus only this folder', run: () => setScope(id) },
             { label: 'Rename folder', run: () => { ui.renameFolder = id; refreshPanel(); } },
         ];
         if (hasClipboard()) items.push({ label: 'Paste into folder', run: () => pasteFromClipboard(id) });
@@ -793,7 +847,6 @@
             input.addEventListener('click', e => e.stopPropagation());
         }
 
-        let clickTimer = null;
         p.addEventListener('click', e => {
             if (dnd.suppressClick) { dnd.suppressClick = false; return; }
             const fadd = e.target.closest('[data-fadd]');
@@ -805,10 +858,7 @@
             const fh = e.target.closest('.ntc-fhead');
             if (fh) {
                 if (e.target.closest('.ntc-finput')) return;
-                if (e.target.closest('.ntc-caret')) { toggleFolder(fh.dataset.fhead); return; }
-                const fid = fh.dataset.fhead;
-                clearTimeout(clickTimer);
-                clickTimer = setTimeout(() => setScope(fid), 190);
+                toggleFolder(fh.dataset.fhead);
                 return;
             }
             const it = e.target.closest('.ntc-item');
@@ -842,19 +892,10 @@
             }
             ui.selected.clear();
             ui.anchorId = id;
-            clearTimeout(clickTimer);
-            if (id === STATE.notesActiveTab && C.isOpen(note)) {
-                activate(id);
-                setTimeout(() => $('ntc-list')?.focus({ preventScroll: true }), 0);
-            } else {
-                clickTimer = setTimeout(() => {
-                    activate(id);
-                    setTimeout(() => $('ntc-list')?.focus({ preventScroll: true }), 0);
-                }, 170);
-            }
+            activate(id);
+            setTimeout(() => $('ntc-list')?.focus({ preventScroll: true }), 0);
         });
         p.addEventListener('dblclick', e => {
-            clearTimeout(clickTimer);
             const fh = e.target.closest('.ntc-fhead');
             if (fh && !e.target.closest('.ntc-caret, .ntc-finput, button')) {
                 ui.renameNote = null;
