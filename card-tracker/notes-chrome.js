@@ -175,7 +175,11 @@
         const v = String(val || '').trim();
         ui.renameNote = null;
         if (!v) { refreshPanel(); return; }
-        commit(all => all.map(t => (t.id === id ? { ...t, title: v, customName: true } : t)));
+        if (typeof _saveActiveTab === 'function') _saveActiveTab();
+        STATE.notesTabs = tabs().map(t => (t.id === id ? { ...t, title: v, customName: true } : t));
+        save();
+        refreshPanel();
+        refreshBar();
     }
 
     function refreshBar() {
@@ -190,18 +194,59 @@
     }
 
     function startTabRename(id) {
-        if (!find(id)) return;
+        const t = find(id);
+        if (!t) return;
         ui.renameFolder = null;
         ui.renameNote = null;
         ui.renameTab = id;
-        refreshBar();
+        const tabEl = document.querySelector(`#ntc-tabs .ntc-tab[data-id="${CSS.escape(id)}"]`);
+        if (!tabEl) { refreshBar(); return; }
+        const name = nameOf(t);
+        const tp = titleParts(name);
+        const cDot = t.color ? '<span class="ntc-tab-cdot" aria-hidden="true"></span>' : '';
+        tabEl.draggable = false;
+        tabEl.innerHTML = `${cDot}${tp.flag}<input class="ntc-tab-input" data-tinput="${esc(t.id)}" value="${esc(name)}" maxlength="160" spellcheck="false">`;
+        wireTabInput(tabEl.querySelector('.ntc-tab-input'));
     }
 
     function finishTabRename(id, val) {
         const v = String(val || '').trim();
         ui.renameTab = null;
-        if (!v) { refreshBar(); return; }
-        commit(all => all.map(t => (t.id === id ? { ...t, title: v, customName: true } : t)));
+        const t = find(id);
+        if (v && t && v !== nameOf(t)) {
+            if (typeof _saveActiveTab === 'function') _saveActiveTab();
+            STATE.notesTabs = tabs().map(x => (x.id === id ? { ...x, title: v, customName: true } : x));
+            save();
+            refreshPanel();
+        }
+        const updated = find(id);
+        const tabEl = document.querySelector(`#ntc-tabs .ntc-tab[data-id="${CSS.escape(id)}"]`);
+        if (tabEl && updated) {
+            tabEl.outerHTML = tabHtml(updated, updated.id === STATE.notesActiveTab);
+        } else {
+            refreshBar();
+        }
+    }
+
+    function wireTabInput(tInput) {
+        if (!tInput) return;
+        let done = false;
+        const finish = ok => {
+            if (done) return;
+            done = true;
+            finishTabRename(tInput.dataset.tinput, ok ? tInput.value : '');
+        };
+        tInput.focus();
+        tInput.select();
+        tInput.addEventListener('keydown', e => {
+            e.stopPropagation();
+            if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+            else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+        });
+        tInput.addEventListener('blur', () => finish(true));
+        tInput.addEventListener('click', e => e.stopPropagation());
+        tInput.addEventListener('mousedown', e => e.stopPropagation());
+        tInput.addEventListener('dblclick', e => e.stopPropagation());
     }
 
     function deleteNotes(ids) {
@@ -355,7 +400,10 @@
         if (!v) { refreshPanel(); return; }
         ui.folders = ui.folders.map(f => (f.id === id ? { ...f, name: v } : f));
         saveFolders();
-        commit(all => all.map(t => (t.folderId === id ? { ...t, folderName: v } : t)));
+        if (typeof _saveActiveTab === 'function') _saveActiveTab();
+        STATE.notesTabs = tabs().map(t => (t.folderId === id ? { ...t, folderName: v } : t));
+        save();
+        refreshPanel();
     }
 
     function deleteFolder(id) {
@@ -747,26 +795,14 @@
         if (!strip) return;
         const idOf = e => { const el = e.target.closest('.ntc-tab'); return el ? el.dataset.id : null; };
 
-        const tInput = strip.querySelector('.ntc-tab-input');
-        if (tInput) {
-            let done = false;
-            const finish = ok => {
-                if (done) return;
-                done = true;
-                finishTabRename(tInput.dataset.tinput, ok ? tInput.value : '');
-            };
-            tInput.focus(); tInput.select();
-            tInput.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); });
-            tInput.addEventListener('blur', () => finish(true));
-            tInput.addEventListener('click', e => e.stopPropagation());
-            tInput.addEventListener('mousedown', e => e.stopPropagation());
-        }
+        wireTabInput(strip.querySelector('.ntc-tab-input'));
 
         strip.addEventListener('click', e => {
             if (e.target.closest('.ntc-tab-input')) return;
             const id = idOf(e);
             if (!id) return;
             if (e.target.closest('.ntc-tab-x')) { e.stopPropagation(); closeTabs([id]); return; }
+            if (e.detail >= 2 || ui.renameTab === id) return;
             activate(id);
         });
         strip.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
@@ -774,7 +810,7 @@
         strip.addEventListener('dblclick', e => {
             if (e.target.closest('.ntc-tab-x, .ntc-tab-input')) return;
             const id = idOf(e);
-            if (id) startTabRename(id); else newTab();
+            if (id) { e.preventDefault(); e.stopPropagation(); startTabRename(id); } else newTab();
         });
         strip.addEventListener('contextmenu', e => { const id = idOf(e); if (id) { e.preventDefault(); tabMenu(e, id); } });
         strip.addEventListener('scroll', () => { ui.tabScroll = strip.scrollLeft; });
