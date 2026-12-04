@@ -48,6 +48,13 @@
         slate: 'cool slate-grey matte-laminated PVC with fine tactile grain',
     };
 
+    const SKIN_TONES = {
+        light: 'light fair skin tone',
+        medium: 'medium warm tan skin tone',
+        brown: 'medium-dark brown skin tone',
+        dark: 'deep dark brown skin tone',
+    };
+
     const SKIN_STYLES = [
         'minimalist modern bank-card background texture with subtle fine guilloche wave lines and satin micro-grain',
         'premium brushed metal-look bank-card surface with delicate diagonal light falloff and subtle tactile grain',
@@ -165,8 +172,12 @@
 
         if (card.sceneView === 'car') {
             const bankPart = bank ? `bank branding '${bank}', ` : '';
+            const skinToneText = SKIN_TONES[card.skinTone] || SKIN_TONES.light;
+            const handDesc = card.handGender === 'female'
+                ? `a woman's hand with ${skinToneText}, neat natural nails`
+                : `a man's hand with ${skinToneText}, natural skin texture and subtle knuckles`;
             const prompt =
-                `Candid casual smartphone photo taken inside a car interior, hand holding the physical credit card shown in the reference image near the steering wheel and door panel (or resting on the center console armrest). ` +
+                `Candid casual smartphone photo taken inside a car interior, ${handDesc} holding the physical matte PVC membership card shown in the reference image near the steering wheel and door panel (or resting on the center console armrest). ` +
                 `Keep the exact custom card skin artwork, colors, card number '${num}', expiration date '${exp}' (${dateLayoutRule(exp, card.dateLayout)}), cardholder name '${holder}', ${bankPart}EMV chip, contactless icon, and '${net}' logo in their exact positions from the reference. ` +
                 `Realistic 3D embossed digits with subtle edge highlights and micro-scuffs on the card surface. ` +
                 `Natural imperfect mobile photography aesthetic: slight lens haze and soft bloom from cabin window light or muted phone flash, slightly soft focus and natural motion/handheld softness, shallow depth of field blurring the dark car dashboard and steering wheel in the background, visible ISO noise and slight smartphone camera compression. ` +
@@ -188,8 +199,8 @@
         const typeParts = [card.cardType, card.cardLevel].filter(Boolean).map(x => String(x).toLowerCase());
         const hasSkin = !!card.skinImage;
         const cardDesc = hasSkin
-            ? `custom-printed PVC${typeParts.length ? ' ' + typeParts.join(' ') : ' credit'} card from the attached reference card image`
-            : (typeParts.length ? `${finish} ${typeParts.join(' ')} card` : `${finish} credit card`);
+            ? `custom-printed matte PVC${typeParts.length ? ' ' + typeParts.join(' ') : ' membership'} card from the attached reference card image`
+            : (typeParts.length ? `${finish} ${typeParts.join(' ')} card` : `${finish} custom embossed plastic card`);
 
         const elements = [
             `exact card number "${num}"`,
@@ -230,12 +241,12 @@
         const style = pickVariant(SKIN_STYLES, o.prevSkinIndex, o.seed);
         const bank = card && card.bankName ? `inspired by "${String(card.bankName).trim()}" aesthetic (without any text or logo), ` : '';
         const prompt =
-            `Flat 2D edge-to-edge blank credit card background skin/texture in exact CR80 horizontal aspect ratio (1.586:1), ` +
+            `Flat 2D edge-to-edge blank matte PVC membership card background skin/texture in exact CR80 horizontal aspect ratio (1.586:1), ` +
             `${finish}, ${bank}${style}. ` +
             `Strictly blank template: no card numbers, no expiry date, no cardholder name, no bank text, no EMV chip, no contactless icon, and no Visa/Mastercard logo. ` +
             `Realistic physical material texture, no glossy plastic glare, no 3D perspective, no mockup frame, no watermarks.`;
         return { prompt, skinIndex: style.index };
     }
 
-    return { SURFACES, LIGHTINGS, WEARS, normNetwork, formatCardNum, matchBinInSources, buildPrompt, buildSkinPrompt };
+    return { SURFACES, LIGHTINGS, WEARS, SKIN_TONES, normNetwork, formatCardNum, matchBinInSources, buildPrompt, buildSkinPrompt };
 });

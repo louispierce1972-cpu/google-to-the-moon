@@ -81,7 +81,7 @@ test('buildPrompt: adapts expiry formatting to dateLayout A/B/C/D/E', () => {
     assert.ok(P.buildPrompt({ ...base, dateLayout: 'E' }, { seed: 0 }).prompt.includes('minimalist without a "VALID THRU" label'));
 });
 
-test('buildPrompt: car scene generates candid car interior smartphone prompt with dateLayout', () => {
+test('buildPrompt: car scene generates candid car interior smartphone prompt with dateLayout, handGender and skinTone', () => {
     const res = P.buildPrompt({
         cardNumber: '4297 6901 7367 0094',
         expiry: '12/26',
@@ -90,14 +90,30 @@ test('buildPrompt: car scene generates candid car interior smartphone prompt wit
         cardNetwork: 'visa',
         dateLayout: 'C',
         sceneView: 'car',
+        handGender: 'female',
+        skinTone: 'brown',
     }, { seed: 0 });
     assert.ok(res.prompt.includes('Candid casual smartphone photo taken inside a car interior'));
+    assert.ok(res.prompt.includes("a woman's hand with medium-dark brown skin tone, neat natural nails"));
+    assert.ok(res.prompt.includes('physical matte PVC membership card'));
+    assert.ok(!res.prompt.toLowerCase().includes('credit card'));
     assert.ok(res.prompt.includes("'4297 6901 7367 0094'"));
     assert.ok(res.prompt.includes("'12/26' (formatted as \"VALID THRU ▸ 12/26\")"));
     assert.ok(res.prompt.includes("'JOHN DOE'"));
     assert.ok(res.prompt.includes("bank branding 'Rakuten'"));
     assert.ok(res.prompt.includes("'VISA' logo"));
     assert.ok(res.prompt.includes('authentic unedited real-life snapshot look.'));
+
+    const maleRes = P.buildPrompt({
+        cardNumber: '4297 6901 7367 0094',
+        expiry: '12/26',
+        holderName: 'JOHN DOE',
+        cardNetwork: 'visa',
+        sceneView: 'car',
+        handGender: 'male',
+        skinTone: 'dark',
+    }, { seed: 0 });
+    assert.ok(maleRes.prompt.includes("a man's hand with deep dark brown skin tone, natural skin texture and subtle knuckles"));
 });
 
 test('buildSkinPrompt: creates blank CR80 texture prompt without numbers or chips', () => {

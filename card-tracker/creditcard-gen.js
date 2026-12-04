@@ -74,9 +74,12 @@ function _ccgRenderFront(ccg) {
     var num = _ccgFmtNum(ccg.cardNumber);
     var holder = (ccg.holderName || 'CARDHOLDER NAME').toUpperCase();
     var net = _CCG_NETWORK_LOGOS[ccg.cardNetwork] || _CCG_NETWORK_LOGOS.visa;
+    var bankText = (ccg.bankName || '').trim();
+    var isDefaultBank = !bankText || bankText.toUpperCase() === 'PREMIUM BANK';
     var bank = ccg.customLogo
         ? '<div class="ccg-bank-logo"><img src="'+ccg.customLogo+'" alt="Logo"></div>'
-        : '<div class="ccg-bank-name">'+_ccgEsc(ccg.bankName||'')+'</div>';
+        : (ccg.skinImage && isDefaultBank ? '<div class="ccg-bank-name"></div>' : '<div class="ccg-bank-name">'+_ccgEsc(bankText)+'</div>');
+    var netHtml = ccg.skinImage ? '' : '<div class="ccg-network-logo">'+net+'</div>';
     var bg = _ccgSkinStyle(ccg);
     var cls = (ccg.skinImage ? '' : ' ccg-bg-'+(ccg.colorScheme||'black')) + (ccg.skinImage && ccg.skinText === 'dark' ? ' ccg-text-dark' : '');
 
@@ -90,7 +93,7 @@ function _ccgRenderFront(ccg) {
                     '<div class="ccg-date-block">'+_ccgDateHTML(ccg.expiry, ccg.dateLayout)+'</div>' +
                     '<span class="ccg-holder-name">'+_ccgEsc(holder)+'</span>' +
                 '</div>' +
-                '<div class="ccg-network-logo">'+net+'</div>' +
+                netHtml +
             '</div>' +
         '</div></div>';
 }
@@ -99,6 +102,7 @@ function _ccgRenderBack(ccg) {
     var cvv = ccg.cvv || '\u2022\u2022\u2022';
     var holder = (ccg.holderName || '').toUpperCase();
     var net = _CCG_NETWORK_LOGOS[ccg.cardNetwork] || _CCG_NETWORK_LOGOS.visa;
+    var backNetHtml = ccg.skinImage ? '' : '<div class="ccg-back-network">'+net+'</div>';
     var bg = _ccgSkinStyle(ccg);
     var cls = (ccg.skinImage ? '' : ' ccg-bg-'+(ccg.colorScheme||'black')) + (ccg.skinImage && ccg.skinText === 'dark' ? ' ccg-text-dark' : '');
 
@@ -111,7 +115,7 @@ function _ccgRenderBack(ccg) {
             '</div>' +
             '<div class="ccg-back-info">' +
                 '<div class="ccg-fine-print">This card is property of the issuing bank and must be returned upon request. Use of this card is subject to the cardholder agreement. For customer service call 1-800-XXX-XXXX. Member FDIC.</div>' +
-                '<div class="ccg-back-bottom"><div class="ccg-back-network">'+net+'</div></div>' +
+                '<div class="ccg-back-bottom">'+backNetHtml+'</div>' +
             '</div>' +
         '</div></div>';
 }
@@ -128,6 +132,20 @@ function _renderCreditCardGenerator() {
     if (ccg.skinDim == null) ccg.skinDim = 0;
     if (!ccg.skinText) ccg.skinText = 'light';
     if (!ccg.promptStep) ccg.promptStep = 'photo';
+    if (!ccg.handGender) ccg.handGender = 'male';
+    if (!ccg.skinTone) ccg.skinTone = 'light';
+
+    var skinTones = [
+        {id:'light',hex:'#F3D2C1',label:'Light / Fair'},
+        {id:'medium',hex:'#D2A17C',label:'Medium / Olive'},
+        {id:'brown',hex:'#8D5524',label:'Brown'},
+        {id:'dark',hex:'#4A2C18',label:'Dark'}
+    ];
+    var toneSwatches = '';
+    for (var st = 0; st < skinTones.length; st++) {
+        var t = skinTones[st];
+        toneSwatches += '<button type="button" class="ccg-tone-btn'+(ccg.skinTone===t.id?' active':'')+'" data-ccg-tone="'+t.id+'" title="'+t.label+'" style="background:'+t.hex+'"></button>';
+    }
 
     var nets = [{id:'visa',l:'Visa'},{id:'mastercard',l:'MasterCard'},{id:'amex',l:'AMEX'},{id:'jcb',l:'JCB'},{id:'discover',l:'Discover'},{id:'unionpay',l:'UnionPay'}];
 
@@ -163,6 +181,18 @@ function _renderCreditCardGenerator() {
                             '<option value="car"'+(ccg.sceneView==='car'?' selected':'')+'>Car (In Hand)</option>'+
                         '</select></div>'+
                     '</div>'+
+                    (ccg.sceneView === 'car' ?
+                    '<div class="ccg-form-row ccg-hand-row">'+
+                        '<div class="ccg-form-group-md" style="flex:0 0 auto"><label class="ccg-form-label">Hand</label>'+
+                            '<div class="ccg-hand-toggle">'+
+                                '<button type="button" class="ccg-hand-btn'+(ccg.handGender!=='female'?' active':'')+'" data-ccg-hand="male">Male</button>'+
+                                '<button type="button" class="ccg-hand-btn'+(ccg.handGender==='female'?' active':'')+'" data-ccg-hand="female">Female</button>'+
+                            '</div>'+
+                        '</div>'+
+                        '<div class="ccg-form-group" style="flex:1 1 auto"><label class="ccg-form-label">Skin Tone</label>'+
+                            '<div class="ccg-skin-tones">'+toneSwatches+'</div>'+
+                        '</div>'+
+                    '</div>' : '')+
                     '<div class="ccg-form-row ccg-row-meta">'+
                         '<div class="ccg-form-group" style="flex:1 1 auto"><label class="ccg-form-label">Color / Skin (drop or Ctrl+V)</label><div class="ccg-colors">'+cb+
                             '<label class="ccg-color-btn ccg-color-skin '+(ccg.skinImage?'active':'')+'" title="Upload PNG/JPG skin (or paste Ctrl+V)"><span>+</span><input type="file" id="ccg-skin-input" accept=".png,.jpg,.jpeg,.webp" hidden></label>'+
@@ -232,7 +262,9 @@ function _ccgBindEvents() {
     el=document.getElementById('ccg-bank'); if(el)el.addEventListener('input',function(e){ccg.bankName=e.target.value;lu();});
     el=document.getElementById('ccg-network'); if(el)el.addEventListener('change',function(e){ccg.cardNetwork=e.target.value;lu();});
     el=document.getElementById('ccg-date-layout'); if(el)el.addEventListener('change',function(e){ccg.dateLayout=e.target.value;lu();if(ccg.promptText)runPromptGen();});
-    el=document.getElementById('ccg-scene-view'); if(el)el.addEventListener('change',function(e){ccg.sceneView=e.target.value;if(ccg.promptText)runPromptGen();});
+    el=document.getElementById('ccg-scene-view'); if(el)el.addEventListener('change',function(e){ccg.sceneView=e.target.value;if(ccg.promptText)runPromptGen();_renderCreditCardGenerator();});
+    area.querySelectorAll('[data-ccg-hand]').forEach(function(b){b.addEventListener('click',function(){ccg.handGender=b.dataset.ccgHand;if(ccg.promptText)runPromptGen();_renderCreditCardGenerator();});});
+    area.querySelectorAll('[data-ccg-tone]').forEach(function(b){b.addEventListener('click',function(){ccg.skinTone=b.dataset.ccgTone;if(ccg.promptText)runPromptGen();_renderCreditCardGenerator();});});
 
     area.querySelectorAll('[data-ccg-color]').forEach(function(b){b.addEventListener('click',function(){ccg.colorScheme=b.dataset.ccgColor;ccg.skinImage=null;_ccgSaveSkin(ccg);_renderCreditCardGenerator();});});
 
