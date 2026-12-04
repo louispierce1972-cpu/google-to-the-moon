@@ -252,4 +252,50 @@ test('barOrder & visibleNoteIds: scope filters to a single folder vs all', () =>
     assert.deepStrictEqual(C.visibleNoteIds(l, folders, 'all'), ['b1', 'r1']);
 });
 
+test('reconcilePins: follows record when empty lines or blocks are inserted above', () => {
+    let tab = { id: 't1', pinnedLines: [], pinnedRecords: [] };
+    const lines1 = ['header', '5498944504527539 09 29 455', '4111222233334444 01 28 123'];
+    tab = C.togglePinLine(tab, lines1, 2);
+    assert.deepStrictEqual(tab.pinnedLines, [2]);
+
+    // Insert 7 empty lines above -> record moves from line 2 to line 9
+    const lines2 = ['header', '', '', '', '', '', '', '', '5498944504527539 09 29 455', '4111222233334444 01 28 123'];
+    tab = C.reconcilePins(tab, lines2);
+    assert.deepStrictEqual(tab.pinnedLines, [9]);
+
+    // Delete 5 empty lines above -> record moves to line 4
+    const lines3 = ['header', '', '', '5498944504527539 09 29 455', '4111222233334444 01 28 123'];
+    tab = C.reconcilePins(tab, lines3);
+    assert.deepStrictEqual(tab.pinnedLines, [4]);
+});
+
+test('reconcilePins: splitting a pinned line keeps PIN on original part; deleting removes PIN', () => {
+    let tab = { id: 't1', pinnedLines: [], pinnedRecords: [] };
+    const lines1 = ['5498944504527539 09 29 455', '4111222233334444 01 28 123'];
+    tab = C.togglePinLine(tab, lines1, 1);
+    assert.deepStrictEqual(tab.pinnedLines, [1]);
+
+    // Split line 1 in half via Enter
+    const linesSplit = ['549894450452', '7539 09 29 455', '4111222233334444 01 28 123'];
+    tab = C.reconcilePins(tab, linesSplit);
+    assert.deepStrictEqual(tab.pinnedLines, [1]);
+
+    // Now delete the pinned line completely -> next record moves to line 1, PIN must NOT stick to it
+    const linesDeleted = ['7539 09 29 455', '4111222233334444 01 28 123'];
+    tab = C.reconcilePins(tab, linesDeleted);
+    assert.deepStrictEqual(tab.pinnedLines, []);
+});
+
+test('reconcilePins: migrates legacy pinnedLines without losing pins and handles duplicates', () => {
+    let tab = { id: 't1', pinnedLines: [3] };
+    const lines1 = ['DUP', 'other', 'DUP'];
+    tab = C.reconcilePins(tab, lines1);
+    assert.deepStrictEqual(tab.pinnedLines, [3]);
+
+    // Insert empty line at top -> 2nd DUP moves from 3 to 4
+    const lines2 = ['', 'DUP', 'other', 'DUP'];
+    tab = C.reconcilePins(tab, lines2);
+    assert.deepStrictEqual(tab.pinnedLines, [4]);
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ' — with FAILURES' : ''}`);

@@ -100,9 +100,8 @@
             const content = t.content || '';
             ed.innerHTML = content;
             window._ntLoadedHtml = ed.innerHTML;
-            const plain = C.plainText(content);
-            const lines = (plain ? plain.split('\n').length : 1) || 1;
-            if (typeof _rebuildLineNums === 'function') _rebuildLineNums(lines);
+            if (typeof _rebuildLineNums === 'function') _rebuildLineNums(ed);
+            const lines = document.querySelectorAll('#notes-line-nums .nl-row').length || 1;
             const info = document.querySelector('.notes-saved-info');
             if (info) info.textContent = `${lines} lines`;
             ed.scrollTop = t.scrollPos || 0;

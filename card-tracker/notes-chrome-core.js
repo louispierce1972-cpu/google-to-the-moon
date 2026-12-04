@@ -286,9 +286,106 @@
         return { tabs, active: act.id };
     }
 
+    // ── Content-anchored line PINs ──
+
+    const occAt = (trimmed, idx) => {
+        const txt = trimmed[idx];
+        let c = 0;
+        for (let i = 0; i < idx; i++) if (trimmed[i] === txt) c++;
+        return c;
+    };
+
+    const seedPins = (tab, trimmed) => {
+        if (Array.isArray(tab.pinnedRecords)) return tab.pinnedRecords;
+        return (tab.pinnedLines || [])
+            .filter(n => Number.isFinite(n) && n >= 1 && n <= trimmed.length)
+            .map(n => ({ text: trimmed[n - 1], occ: occAt(trimmed, n - 1), line: n }));
+    };
+
+    /** Reconciles content-anchored PINs against `lines` and keeps `pinnedLines` synced. */
+    function reconcilePins(tab, lines) {
+        if (!tab) return tab;
+        const trimmed = (lines || []).map(l => String(l == null ? '' : l).trim());
+        const records = seedPins(tab, trimmed);
+        if (!records.length && (!tab.pinnedLines || !tab.pinnedLines.length)) return tab;
+
+        const used = new Set();
+        const resolved = new Array(records.length).fill(null);
+
+        // Pass 1: exact text match (handles insertions/deletions above/below + duplicates)
+        records.forEach((pin, idx) => {
+            if (!pin.text) return;
+            const hits = [];
+            for (let i = 0; i < trimmed.length; i++) {
+                if (!used.has(i) && trimmed[i] === pin.text) hits.push(i);
+            }
+            if (!hits.length) return;
+            let pick = hits[0];
+            if (hits.length > 1) {
+                const byOcc = hits.find(i => occAt(trimmed, i) === pin.occ);
+                if (byOcc !== undefined) pick = byOcc;
+                else pick = hits.reduce((best, i) => (Math.abs(i + 1 - pin.line) < Math.abs(best + 1 - pin.line) ? i : best), hits[0]);
+            }
+            used.add(pick);
+            resolved[idx] = { text: pin.text, occ: occAt(trimmed, pick), line: pick + 1 };
+        });
+
+        // Pass 2: split lines (Enter in middle), inline edits, or empty-line pins
+        records.forEach((pin, idx) => {
+            if (resolved[idx]) return;
+            if (!pin.text) {
+                const i = pin.line - 1;
+                if (i >= 0 && i < trimmed.length && !used.has(i)) {
+                    used.add(i);
+                    resolved[idx] = { text: trimmed[i], occ: occAt(trimmed, i), line: i + 1 };
+                }
+                return;
+            }
+            const compactPin = pin.text.replace(/\s+/g, '');
+            // Split check: line[i] + line[i+1] reconstructs the original pinned line
+            for (let i = 0; i < trimmed.length - 1; i++) {
+                if (used.has(i) || !trimmed[i] || !trimmed[i + 1]) continue;
+                const combined = (trimmed[i] + trimmed[i + 1]).replace(/\s+/g, '');
+                if (combined === compactPin) {
+                    used.add(i);
+                    resolved[idx] = { text: trimmed[i], occ: occAt(trimmed, i), line: i + 1 };
+                    return;
+                }
+            }
+            // Same-line edit check (appended to line, or trimmed end while keeping prefix)
+            const cur = pin.line - 1;
+            if (cur >= 0 && cur < trimmed.length && !used.has(cur) && trimmed[cur]) {
+                const t = trimmed[cur];
+                if (t.startsWith(pin.text) || (pin.text.startsWith(t) && t.length >= 6)) {
+                    used.add(cur);
+                    resolved[idx] = { text: t, occ: occAt(trimmed, cur), line: cur + 1 };
+                }
+            }
+        });
+
+        const nextRecords = resolved.filter(Boolean);
+        const nextLines = [...new Set(nextRecords.map(p => p.line))].sort((a, b) => a - b);
+        return { ...tab, pinnedRecords: nextRecords, pinnedLines: nextLines };
+    }
+
+    function togglePinLine(tab, lines, lineNum) {
+        const trimmed = (lines || []).map(l => String(l == null ? '' : l).trim());
+        const synced = reconcilePins(tab, trimmed);
+        const recs = synced.pinnedRecords ? synced.pinnedRecords.slice() : [];
+        const existing = recs.findIndex(p => p.line === lineNum);
+        if (existing >= 0) {
+            recs.splice(existing, 1);
+        } else if (lineNum >= 1 && lineNum <= trimmed.length) {
+            const idx = lineNum - 1;
+            recs.push({ text: trimmed[idx], occ: occAt(trimmed, idx), line: lineNum });
+        }
+        const nextLines = [...new Set(recs.map(p => p.line))].sort((a, b) => a - b);
+        return { ...synced, pinnedRecords: recs, pinnedLines: nextLines };
+    }
+
     return {
         isOpen, scopeNotes, barOrder, reorder, togglePin, closeSets, plainText, isEmpty, isDisposable,
         nextActive, applyClose, groupByFolder, placeNotes, moveFolder, setFolder, migrateArchived, missingFolders, normalize,
-        visibleNoteIds, rangeSelect, duplicateNotes, pasteNotes,
+        visibleNoteIds, rangeSelect, duplicateNotes, pasteNotes, reconcilePins, togglePinLine,
     };
 });

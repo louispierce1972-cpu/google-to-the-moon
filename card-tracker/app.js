@@ -6567,6 +6567,15 @@ function _shiftPinnedLines(tab, editLine, delta) {
     tab.pinnedLines = newPinned;
 }
 
+function _getTabLines(editorOrTab) {
+    const raw = (editorOrTab && typeof editorOrTab === 'object' && 'innerText' in editorOrTab)
+        ? _getEditorText(editorOrTab)
+        : (window.NotesChromeCore ? NotesChromeCore.plainText((editorOrTab && editorOrTab.content) || '') : '');
+    const lines = String(raw || '').replace(/\r\n?/g, '\n').split('\n');
+    if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
+    return lines;
+}
+
 function _rebuildLineNums(editorOrCount) {
     const tab = _getActiveNoteTab();
     const container = document.getElementById('notes-line-nums');
@@ -6575,12 +6584,13 @@ function _rebuildLineNums(editorOrCount) {
     if (typeof editorOrCount === 'number') {
         nums = editorOrCount;
     } else {
-        // It's a DOM element (editor div) — use innerText line count
-        const text = _getEditorText(editorOrCount);
-        const splitLines = (text || '').split('\n');
-        // innerText may append a trailing '\n' on some browsers — trim it
-        if (splitLines.length > 1 && splitLines[splitLines.length - 1] === '') splitLines.pop();
-        nums = splitLines.length || 1;
+        const lines = _getTabLines(editorOrCount);
+        if (tab && window.NotesChromeCore) {
+            const synced = NotesChromeCore.reconcilePins(tab, lines);
+            tab.pinnedRecords = synced.pinnedRecords;
+            tab.pinnedLines = synced.pinnedLines;
+        }
+        nums = lines.length || 1;
     }
     container.innerHTML = _buildLineNumsHTML(nums, tab?.pinnedLines);
     _wireLinePinClicks(container);
@@ -6592,17 +6602,26 @@ function _wireLinePinClicks(container) {
             const lineNum = parseInt(row.dataset.line);
             const tab = _getActiveNoteTab();
             if (!tab) return;
-            if (!tab.pinnedLines) tab.pinnedLines = [];
-            const idx = tab.pinnedLines.indexOf(lineNum);
-            if (idx >= 0) {
-                tab.pinnedLines.splice(idx, 1);
-                row.classList.remove('nl-pinned');
-                row.querySelector('.nl-pin').textContent = '';
+            if (window.NotesChromeCore) {
+                const ed = document.getElementById('notes-editor');
+                const lines = _getTabLines(ed || tab);
+                const next = NotesChromeCore.togglePinLine(tab, lines, lineNum);
+                tab.pinnedRecords = next.pinnedRecords;
+                tab.pinnedLines = next.pinnedLines;
             } else {
-                tab.pinnedLines.push(lineNum);
-                row.classList.add('nl-pinned');
-                row.querySelector('.nl-pin').textContent = '📌';
+                if (!tab.pinnedLines) tab.pinnedLines = [];
+                const idx = tab.pinnedLines.indexOf(lineNum);
+                if (idx >= 0) tab.pinnedLines.splice(idx, 1);
+                else tab.pinnedLines.push(lineNum);
             }
+            const pinSet = new Set(tab.pinnedLines || []);
+            container.querySelectorAll('.nl-row').forEach(r => {
+                const ln = parseInt(r.dataset.line);
+                const on = pinSet.has(ln);
+                r.classList.toggle('nl-pinned', on);
+                const p = r.querySelector('.nl-pin');
+                if (p) p.textContent = on ? '📌' : '';
+            });
             save();
         });
     });
@@ -6620,14 +6639,14 @@ function renderNotes() {
     if (!activeTab.pinnedLines) activeTab.pinnedLines = [];
 
     const tabs = [...STATE.notesTabs];
-    // content is HTML (may contain color spans), count lines from plain text
     const content = activeTab.content || '';
-    const plainText = (() => {
-        // Quick strip for line counting — don't render to DOM here
-        let t = content.replace(/<br\s*\/?>/gi, '\n').replace(/<\/div><div/gi, '\n').replace(/<\/p><p/gi, '\n');
-        return t.replace(/<[^>]+>/g, '');
-    })();
-    const lineCount = plainText.split('\n').length || 1;
+    const tabLines = _getTabLines(activeTab);
+    if (window.NotesChromeCore) {
+        const synced = NotesChromeCore.reconcilePins(activeTab, tabLines);
+        activeTab.pinnedRecords = synced.pinnedRecords;
+        activeTab.pinnedLines = synced.pinnedLines;
+    }
+    const lineCount = tabLines.length || 1;
     const lineNumsHTML = _buildLineNumsHTML(lineCount, activeTab.pinnedLines);
 
     area.innerHTML = `
@@ -6654,10 +6673,13 @@ function renderNotes() {
         editor.innerHTML = content; // Set HTML content (preserves colored spans)
         if (!content) editor.innerHTML = ''; // empty state shows placeholder via CSS
         window._ntLoadedHtml = editor.innerHTML; // baseline: only real edits are written back
+        _rebuildLineNums(editor);
+        const si = document.querySelector('.notes-saved-info');
+        const lc = document.querySelectorAll('#notes-line-nums .nl-row').length || 1;
+        if (si) si.textContent = `${lc} lines`;
+    } else {
+        _wireLinePinClicks(document.getElementById('notes-line-nums'));
     }
-
-    // ── Wire pin clicks on line numbers ──
-    _wireLinePinClicks(document.getElementById('notes-line-nums'));
 
     // ── Unified right-click context menu (colors + split + sort) ──
     const NOTE_COLORS = [
@@ -6969,19 +6991,6 @@ function renderNotes() {
             const iLines = newText.split('\n');
             if (iLines.length > 1 && iLines[iLines.length - 1] === '') iLines.pop();
             const newLineCount = iLines.length || 1;
-            const delta = newLineCount - _prevLineCount;
-            if (delta !== 0) {
-                const tab = _getActiveNoteTab();
-                // If cursor was at col 0 (start of line) and Enter was pressed,
-                // the current line and everything on it shifts down.
-                let editLine;
-                if (delta > 0) {
-                    editLine = _prevCursorCol === 0 ? _prevCursorLine : _prevCursorLine + 1;
-                } else {
-                    editLine = _prevCursorLine;
-                }
-                _shiftPinnedLines(tab, editLine, delta);
-            }
             _prevLineCount = newLineCount;
             _rebuildLineNums(editor);
             const si = document.querySelector('.notes-saved-info');
