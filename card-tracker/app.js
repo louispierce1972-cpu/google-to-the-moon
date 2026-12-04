@@ -988,7 +988,7 @@ document.querySelectorAll('.top-bins-mode').forEach(btn => {
 function renderStats() {
     const bar = document.getElementById('stats-bar');
 
-    if (['notes', 'builder', 'analytics', 'checker', 'google-format', 'domain', 'bin-tester', 'all-cards', 'minic-bins', 'global-docs', 'docs', 'generator-view', 'gen-tepco', 'gen-water', 'gen-creditcard', 'gen-driverlicense', 'gen-bankstatement', 'prompts', 'new-cards', 'bin-db-view'].includes(STATE.currentView)) {
+    if (['notes', 'builder', 'analytics', 'checker', 'google-format', 'domain', 'bin-tester', 'all-cards', 'minic-bins', 'global-docs', 'docs', 'generator-view', 'gen-tepco', 'gen-water', 'gen-creditcard', 'gen-bankstatement', 'prompts', 'new-cards', 'bin-db-view'].includes(STATE.currentView)) {
         bar.style.display = 'none';
         return;
     }
@@ -4013,8 +4013,7 @@ function _renderGenerator() {
     // Route to Credit Card generator
     if (_CK.generator.type === 'creditcard') { _renderCreditCardGenerator(); return; }
     // Route to Driver License generator
-    if (_CK.generator.type === 'driverlicense') { _renderDriverLicenseGenerator(); return; }
-    // Route to ZIP Processor
+        // Route to ZIP Processor
     // Route to Bank Statement generator
     if (_CK.generator.type === 'bankstatement') { _renderBankStatementGenerator(); return; }
     if (_CK.generator.type !== 'water' && _CK.generator.type !== 'tepco') _CK.generator.type = 'tepco';
@@ -5327,11 +5326,11 @@ function renderContent() {
         footer.style.display = 'none';
         return;
     }
-    const GEN_VIEW_MAP = { 'gen-tepco': 'tepco', 'gen-water': 'water', 'gen-creditcard': 'creditcard', 'gen-driverlicense': 'driverlicense', 'gen-bankstatement': 'bankstatement' };
+    const GEN_VIEW_MAP = { 'gen-tepco': 'tepco', 'gen-water': 'water', 'gen-creditcard': 'creditcard', 'gen-bankstatement': 'bankstatement' };
     if (GEN_VIEW_MAP[STATE.currentView] || STATE.currentView === 'generator-view') {
         _CK.mode = 'generator';
         if (GEN_VIEW_MAP[STATE.currentView]) _CK.generator.type = GEN_VIEW_MAP[STATE.currentView];
-        else if (!['tepco', 'water', 'creditcard', 'driverlicense', 'bankstatement'].includes(_CK.generator.type)) _CK.generator.type = 'tepco';
+        else if (!['tepco', 'water', 'creditcard', 'bankstatement'].includes(_CK.generator.type)) _CK.generator.type = 'tepco';
         _renderGenerator();
         footer.style.display = 'none';
         return;
@@ -7146,7 +7145,7 @@ function renderPageTitle() {
     }
 
     // Show/hide buttons
-    const showAdd = ['cards', 'my-card', 'ready-to-work', 'all-cards', 'minic-bins', 'global-docs', 'docs', 'generator-view', 'gen-tepco', 'gen-water', 'gen-creditcard', 'gen-driverlicense', 'gen-bankstatement'].includes(STATE.currentView);
+    const showAdd = ['cards', 'my-card', 'ready-to-work', 'all-cards', 'minic-bins', 'global-docs', 'docs', 'generator-view', 'gen-tepco', 'gen-water', 'gen-creditcard', 'gen-bankstatement'].includes(STATE.currentView);
 
     const addCardBtn = document.getElementById('add-card-btn');
     if (addCardBtn) addCardBtn.style.display = showAdd ? 'flex' : 'none';
@@ -7240,7 +7239,6 @@ const HASH_TO_VIEW = {
     'tepco': 'gen-tepco',
     'water-bill': 'gen-water',
     'credit-card': 'gen-creditcard',
-    'driver-license': 'gen-driverlicense',
     'bank-statement': 'gen-bankstatement',
     'prompts': 'prompts',
     'bin-database': 'bin-db-view',
@@ -7252,7 +7250,7 @@ const VIEW_TO_HASH = Object.fromEntries(
 // Valid checker sub-modes that map to _CK.mode
 const CHECKER_SUBMODES = ['proxy', 'bin', 'card'];
 // Valid generator sub-types that map to _CK.generator.type
-const GENERATOR_SUBTYPES = ['tepco', 'water', 'creditcard', 'driverlicense', 'bankstatement'];
+const GENERATOR_SUBTYPES = ['tepco', 'water', 'creditcard', 'bankstatement'];
 
 /**
  * Parse hash into { view, subMode, subType }.

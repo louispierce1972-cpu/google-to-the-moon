@@ -197,7 +197,7 @@ function _renderCreditCardGenerator() {
                             '<button type="button" class="btn btn--ghost btn--sm" id="ccg-copy-prompt">Copy</button>'+
                         '</div>'+
                     '</div>'+
-                    '<textarea id="ccg-prompt-out" class="ccg-prompt-ta" rows="5" placeholder="Step 1: generate a blank Skin prompt -> paste into NanoBanana -> drop/Ctrl+V skin here -> Step 2: Generate Final Photo prompt...">'._ccgEsc(ccg.promptText||'')+'</textarea>'+
+                    '<textarea id="ccg-prompt-out" class="ccg-prompt-ta" rows="5" placeholder="Step 1: generate a blank Skin prompt -> paste into NanoBanana -> drop/Ctrl+V skin here -> Step 2: Generate Final Photo prompt...">'+_ccgEsc(ccg.promptText||'')+'</textarea>'+
                 '</div>'+
             '</div>'+
             '<div class="ccg-preview">'+
