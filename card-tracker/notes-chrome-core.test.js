@@ -298,4 +298,63 @@ test('reconcilePins: migrates legacy pinnedLines without losing pins and handles
     assert.deepStrictEqual(tab.pinnedLines, [4]);
 });
 
+test('syncLineIds: Enter before/end/middle and delete keep PIN on the exact record', () => {
+    let seq = 10;
+    const mk = () => 'L' + (++seq);
+
+    // 1. Initial lines: L1, L2 (pinned), L3
+    let pinned = new Set(['L2']);
+    let res = C.syncLineIds([
+        { id: 'L1', text: 'header' },
+        { id: 'L2', text: '5498944504527539 09 29 455' },
+        { id: 'L3', text: 'other' },
+    ], pinned, mk);
+    assert.deepStrictEqual(res.pinnedLines, [2]);
+
+    // 2. Enter at START of L2 -> browser clones L2 onto empty line above; non-empty record keeps L2!
+    res = C.syncLineIds([
+        { id: 'L1', text: 'header' },
+        { id: 'L2', text: '' },
+        { id: 'L2', text: '5498944504527539 09 29 455' },
+        { id: 'L3', text: 'other' },
+    ], res.pinnedIds, mk);
+    assert.strictEqual(res.lines[2].id, 'L2');
+    assert.notStrictEqual(res.lines[1].id, 'L2');
+    assert.deepStrictEqual(res.pinnedLines, [3]);
+
+    // 3. Enter at END of L2 -> browser clones L2 onto empty line below; non-empty record keeps L2!
+    res = C.syncLineIds([
+        { id: 'L1', text: 'header' },
+        { id: res.lines[1].id, text: '' },
+        { id: 'L2', text: '5498944504527539 09 29 455' },
+        { id: 'L2', text: '' },
+        { id: 'L3', text: 'other' },
+    ], res.pinnedIds, mk);
+    assert.strictEqual(res.lines[2].id, 'L2');
+    assert.notStrictEqual(res.lines[3].id, 'L2');
+    assert.deepStrictEqual(res.pinnedLines, [3]);
+
+    // 4. Enter in MIDDLE of L2 -> browser clones L2 onto second half; first half keeps L2!
+    res = C.syncLineIds([
+        { id: 'L1', text: 'header' },
+        { id: res.lines[1].id, text: '' },
+        { id: 'L2', text: '549894450452' },
+        { id: 'L2', text: '7539 09 29 455' },
+        { id: 'L3', text: 'other' },
+    ], res.pinnedIds, mk);
+    assert.strictEqual(res.lines[2].id, 'L2');
+    assert.notStrictEqual(res.lines[3].id, 'L2');
+    assert.deepStrictEqual(res.pinnedLines, [3]);
+
+    // 5. Delete L2 completely -> PIN is gone, does NOT stick to L3
+    res = C.syncLineIds([
+        { id: 'L1', text: 'header' },
+        { id: res.lines[1].id, text: '' },
+        { id: res.lines[3].id, text: '7539 09 29 455' },
+        { id: 'L3', text: 'other' },
+    ], res.pinnedIds, mk);
+    assert.deepStrictEqual(res.pinnedLines, []);
+    assert.strictEqual(res.pinnedIds.size, 0);
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ' — with FAILURES' : ''}`);

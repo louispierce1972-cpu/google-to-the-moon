@@ -99,8 +99,8 @@
         if (ed) {
             const content = t.content || '';
             ed.innerHTML = content;
-            window._ntLoadedHtml = ed.innerHTML;
             if (typeof _rebuildLineNums === 'function') _rebuildLineNums(ed);
+            window._ntLoadedHtml = ed.innerHTML;
             const lines = document.querySelectorAll('#notes-line-nums .nl-row').length || 1;
             const info = document.querySelector('.notes-saved-info');
             if (info) info.textContent = `${lines} lines`;

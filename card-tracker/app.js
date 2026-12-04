@@ -6542,57 +6542,159 @@ function _saveAllTabs() {
     toast('All tabs saved', 'success');
 }
 
-function _buildLineNumsHTML(count, pinnedLines) {
+let _ntLineSeq = 0;
+function _newLineId() {
+    return 'L' + Date.now().toString(36) + (++_ntLineSeq).toString(36);
+}
+
+function _wrapBareNodesInEditor(editor) {
+    if (!editor) return;
+    const sel = window.getSelection();
+    const hadSel = sel && sel.rangeCount && editor.contains(sel.anchorNode);
+    const anchorNode = hadSel ? sel.anchorNode : null;
+    const anchorOffset = hadSel ? sel.anchorOffset : 0;
+
+    let changed = false;
+    const nodes = Array.from(editor.childNodes);
+    for (const node of nodes) {
+        if (node.nodeType === 1 && node.tagName === 'DIV') {
+            if (!node.classList.contains('nt-line')) node.classList.add('nt-line');
+            // Split if an imported/pasted <div> contains literal \n or <br> with siblings
+            continue;
+        }
+        if (node.nodeType === 1 && node.tagName === 'P') {
+            const div = document.createElement('div');
+            div.className = 'nt-line';
+            while (node.firstChild) div.appendChild(node.firstChild);
+            if (!div.innerHTML) div.innerHTML = '<br>';
+            editor.replaceChild(div, node);
+            changed = true;
+            continue;
+        }
+        if (node.nodeType === 1 && node.tagName === 'BR') {
+            const div = document.createElement('div');
+            div.className = 'nt-line';
+            div.innerHTML = '<br>';
+            editor.replaceChild(div, node);
+            changed = true;
+            continue;
+        }
+        if (node.nodeType === 3) {
+            const val = node.nodeValue || '';
+            if (!val) { node.remove(); continue; }
+            const parts = val.replace(/\r\n?/g, '\n').split('\n');
+            const frag = document.createDocumentFragment();
+            let targetNode = null;
+            parts.forEach((part, idx) => {
+                const div = document.createElement('div');
+                div.className = 'nt-line';
+                if (part) {
+                    const tn = document.createTextNode(part);
+                    div.appendChild(tn);
+                    if (node === anchorNode && idx === 0) targetNode = tn;
+                } else {
+                    div.innerHTML = '<br>';
+                }
+                frag.appendChild(div);
+            });
+            editor.replaceChild(frag, node);
+            if (targetNode && hadSel) {
+                try {
+                    const r = document.createRange();
+                    r.setStart(targetNode, Math.min(anchorOffset, targetNode.length));
+                    r.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(r);
+                } catch {}
+            }
+            changed = true;
+            continue;
+        }
+        // Any other inline element directly under editor (e.g. <span>)
+        if (node.nodeType === 1) {
+            const div = document.createElement('div');
+            div.className = 'nt-line';
+            editor.replaceChild(div, node);
+            div.appendChild(node);
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+function _buildLineNumsHTML(count, pinnedLines, lineEls) {
     const pinSet = new Set(pinnedLines || []);
     let html = '';
     for (let i = 1; i <= count; i++) {
         const isPinned = pinSet.has(i);
-        html += `<div class="nl-row${isPinned ? ' nl-pinned' : ''}" data-line="${i}"><span class="nl-pin">${isPinned ? '\u{1F4CC}' : ''}</span><span class="nl-num">${i}</span></div>`;
+        const el = lineEls && lineEls[i - 1];
+        const lid = el ? (el.dataset.lid || '') : '';
+        const h = el && el.offsetHeight ? ` style="height:${el.offsetHeight}px"` : '';
+        html += `<div class="nl-row${isPinned ? ' nl-pinned' : ''}" data-line="${i}" data-lid="${lid}"${h}><span class="nl-pin">${isPinned ? '\u{1F4CC}' : ''}</span><span class="nl-num">${i}</span></div>`;
     }
     return html;
-}
-
-function _getTabLines(editorOrTab) {
-    const raw = (editorOrTab && typeof editorOrTab === 'object' && 'innerText' in editorOrTab)
-        ? _getEditorText(editorOrTab)
-        : (window.NotesChromeCore ? NotesChromeCore.plainText((editorOrTab && editorOrTab.content) || '') : '');
-    const lines = String(raw || '').replace(/\r\n?/g, '\n').split('\n');
-    if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
-    return lines;
 }
 
 function _rebuildLineNums(editorOrCount) {
     const tab = _getActiveNoteTab();
     const container = document.getElementById('notes-line-nums');
     if (!container) return;
-    let nums;
     if (typeof editorOrCount === 'number') {
-        nums = editorOrCount;
-    } else {
-        const lines = _getTabLines(editorOrCount);
-        if (tab && window.NotesChromeCore) {
-            const synced = NotesChromeCore.reconcilePins(tab, lines);
-            tab.pinnedRecords = synced.pinnedRecords;
-            tab.pinnedLines = synced.pinnedLines;
-        }
-        nums = lines.length || 1;
+        container.innerHTML = _buildLineNumsHTML(editorOrCount, tab?.pinnedLines);
+        _wireLinePinClicks(container);
+        return;
     }
-    container.innerHTML = _buildLineNumsHTML(nums, tab?.pinnedLines);
+    const editor = editorOrCount;
+    _wrapBareNodesInEditor(editor);
+    const lineEls = Array.from(editor.children).filter(el => el.classList.contains('nt-line'));
+    if (tab && window.NotesChromeCore && lineEls.length) {
+        // One-time migration for tabs that had legacy pinnedLines but no pinnedLineIds yet
+        if (!Array.isArray(tab.pinnedLineIds)) {
+            const legacy = new Set(tab.pinnedLines || []);
+            const seeded = [];
+            lineEls.forEach((el, i) => {
+                if (!el.dataset.lid) el.dataset.lid = _newLineId();
+                if (legacy.has(i + 1)) seeded.push(el.dataset.lid);
+            });
+            tab.pinnedLineIds = seeded;
+        }
+        const items = lineEls.map(el => ({ id: el.dataset.lid || '', text: el.innerText || '' }));
+        const synced = NotesChromeCore.syncLineIds(items, tab.pinnedLineIds, _newLineId);
+        lineEls.forEach((el, i) => {
+            const id = synced.lines[i].id;
+            if (el.dataset.lid !== id) el.dataset.lid = id;
+            el.classList.toggle('nt-line-pinned', synced.pinnedIds.has(id));
+        });
+        tab.pinnedLineIds = [...synced.pinnedIds];
+        tab.pinnedLines = synced.pinnedLines;
+    }
+    const nums = lineEls.length || 1;
+    container.innerHTML = _buildLineNumsHTML(nums, tab?.pinnedLines, lineEls);
     _wireLinePinClicks(container);
 }
 
 function _wireLinePinClicks(container) {
+    if (!container) return;
     container.querySelectorAll('.nl-row').forEach(row => {
         row.addEventListener('click', () => {
             const lineNum = parseInt(row.dataset.line);
+            const lid = row.dataset.lid || '';
             const tab = _getActiveNoteTab();
             if (!tab) return;
-            if (window.NotesChromeCore) {
-                const ed = document.getElementById('notes-editor');
-                const lines = _getTabLines(ed || tab);
-                const next = NotesChromeCore.togglePinLine(tab, lines, lineNum);
-                tab.pinnedRecords = next.pinnedRecords;
-                tab.pinnedLines = next.pinnedLines;
+            const editor = document.getElementById('notes-editor');
+            if (lid) {
+                const set = new Set(Array.isArray(tab.pinnedLineIds) ? tab.pinnedLineIds : []);
+                if (set.has(lid)) set.delete(lid); else set.add(lid);
+                tab.pinnedLineIds = [...set];
+                const lineEls = editor ? Array.from(editor.children).filter(el => el.classList.contains('nt-line')) : [];
+                const nextLines = [];
+                lineEls.forEach((el, i) => {
+                    const on = set.has(el.dataset.lid);
+                    el.classList.toggle('nt-line-pinned', on);
+                    if (on) nextLines.push(i + 1);
+                });
+                tab.pinnedLines = nextLines;
+                if (editor) _ntSyncEditorToTab(editor);
             } else {
                 if (!tab.pinnedLines) tab.pinnedLines = [];
                 const idx = tab.pinnedLines.indexOf(lineNum);
@@ -6628,15 +6730,18 @@ function renderNotes() {
     const lineCount = 1;
     const lineNumsHTML = '';
 
+    const fs = STATE.notesFontSize || 13;
+    const lh = Math.round(fs * 1.5);
+
     area.innerHTML = `
         <div class="notes-container">
             <div class="ntc-layout ${_nc.panelClass()}" id="ntc-layout">
                 ${_nc.panelHtml()}
                 <div class="ntc-main">
                     ${_nc.barHtml()}
-                    <div class="notes-editor-wrap">
+                    <div class="notes-editor-wrap" style="--nt-fs:${fs}px;--nt-lh:${lh}px">
                         <div class="notes-line-numbers" id="notes-line-nums">${lineNumsHTML}</div>
-                        <div class="notes-editor" id="notes-editor" contenteditable="true" spellcheck="false" style="font-size:${STATE.notesFontSize}px" data-placeholder="Write notes..."></div>
+                        <div class="notes-editor" id="notes-editor" contenteditable="true" spellcheck="false" data-placeholder="Write notes..."></div>
                     </div>
                     <div class="notes-status-bar">
                         <span class="notes-saved-info">${lineCount} lines</span>
@@ -6651,8 +6756,8 @@ function renderNotes() {
     if (editor) {
         editor.innerHTML = content; // Set HTML content (preserves colored spans)
         if (!content) editor.innerHTML = ''; // empty state shows placeholder via CSS
-        window._ntLoadedHtml = editor.innerHTML; // baseline: only real edits are written back
         _rebuildLineNums(editor);
+        window._ntLoadedHtml = editor.innerHTML; // baseline: only real edits are written back
         const si = document.querySelector('.notes-saved-info');
         const lc = document.querySelectorAll('#notes-line-nums .nl-row').length || 1;
         if (si) si.textContent = `${lc} lines`;
@@ -6966,12 +7071,8 @@ function renderNotes() {
         });
 
         editor.addEventListener('input', () => {
-            const newText = _getEditorText(editor);
-            const iLines = newText.split('\n');
-            if (iLines.length > 1 && iLines[iLines.length - 1] === '') iLines.pop();
-            const newLineCount = iLines.length || 1;
-            _prevLineCount = newLineCount;
             _rebuildLineNums(editor);
+            const newLineCount = document.querySelectorAll('#notes-line-nums .nl-row').length || 1;
             const si = document.querySelector('.notes-saved-info');
             if (si) si.textContent = 'Editing...';
             clearTimeout(_notesSaveTimer);

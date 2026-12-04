@@ -383,9 +383,39 @@
         return { ...synced, pinnedRecords: recs, pinnedLines: nextLines };
     }
 
+    /**
+     * Deduplicates line IDs after contenteditable edits (e.g. Enter cloning a <div>'s data-lid):
+     * - If an ID appears multiple times and some copies have text while others are empty,
+     *   the first non-empty copy keeps the ID; otherwise the first copy keeps it.
+     * - Drops IDs from `pinnedIds` that no longer exist in `items`.
+     */
+    function syncLineIds(items, pinnedIds, makeId) {
+        const pinSet = new Set(pinnedIds || []);
+        const counts = new Map();
+        const firstNonEmpty = new Map();
+        items.forEach((it, i) => {
+            if (!it.id) return;
+            counts.set(it.id, (counts.get(it.id) || 0) + 1);
+            if (!firstNonEmpty.has(it.id) && String(it.text || '').trim() !== '') firstNonEmpty.set(it.id, i);
+        });
+        const used = new Set();
+        const lines = items.map((it, i) => {
+            let id = it.id;
+            const ownerIdx = firstNonEmpty.has(id) ? firstNonEmpty.get(id) : null;
+            const keep = id && !used.has(id) && (ownerIdx === null || ownerIdx === i);
+            if (!keep) id = makeId();
+            used.add(id);
+            return { id, text: it.text };
+        });
+        const nextPinned = new Set([...pinSet].filter(id => used.has(id)));
+        const pinnedLines = [];
+        lines.forEach((l, i) => { if (nextPinned.has(l.id)) pinnedLines.push(i + 1); });
+        return { lines, pinnedIds: nextPinned, pinnedLines };
+    }
+
     return {
         isOpen, scopeNotes, barOrder, reorder, togglePin, closeSets, plainText, isEmpty, isDisposable,
         nextActive, applyClose, groupByFolder, placeNotes, moveFolder, setFolder, migrateArchived, missingFolders, normalize,
-        visibleNoteIds, rangeSelect, duplicateNotes, pasteNotes, reconcilePins, togglePinLine,
+        visibleNoteIds, rangeSelect, duplicateNotes, pasteNotes, reconcilePins, togglePinLine, syncLineIds,
     };
 });
