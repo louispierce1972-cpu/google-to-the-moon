@@ -40,7 +40,7 @@
         dragIds: null, dragBar: false,
         tabScroll: 0, listScroll: 0,
         reveal: false, lastActive: null,
-        renameFolder: null, renameNote: null,
+        renameFolder: null, renameNote: null, renameTab: null,
     };
     const saveFolders = () => writeJson(K.folders, ui.folders);
     const tabs = () => STATE.notesTabs || [];
@@ -142,6 +142,7 @@
     function startNoteRename(id) {
         if (!find(id)) return;
         ui.renameFolder = null;
+        ui.renameTab = null;
         ui.renameNote = id;
         showPanel(true);
         refreshPanel();
@@ -151,6 +152,21 @@
         const v = String(val || '').trim();
         ui.renameNote = null;
         if (!v) { refreshPanel(); return; }
+        commit(all => all.map(t => (t.id === id ? { ...t, title: v, customName: true } : t)));
+    }
+
+    function startTabRename(id) {
+        if (!find(id)) return;
+        ui.renameFolder = null;
+        ui.renameNote = null;
+        ui.renameTab = id;
+        rerender();
+    }
+
+    function finishTabRename(id, val) {
+        const v = String(val || '').trim();
+        ui.renameTab = null;
+        if (!v) { rerender(); return; }
         commit(all => all.map(t => (t.id === id ? { ...t, title: v, customName: true } : t)));
     }
 
@@ -398,6 +414,9 @@
         const cls = `ntc-tab${active ? ' active' : ''}${t.pinned ? ' pinned' : ''}${t.color ? ' has-color' : ''}`;
         const cStyle = t.color ? ` style="--tab-c:${esc(t.color)}"` : '';
         const cDot = t.color ? '<span class="ntc-tab-cdot" aria-hidden="true"></span>' : '';
+        if (ui.renameTab === t.id) {
+            return `<div class="${cls}"${cStyle} draggable="false" data-id="${esc(t.id)}">${cDot}${tp.flag}<input class="ntc-tab-input" data-tinput="${esc(t.id)}" value="${esc(name)}" maxlength="160" spellcheck="false"></div>`;
+        }
         const head = `<div class="${cls}"${cStyle} draggable="true" data-id="${esc(t.id)}" title="${esc(name)}">`;
         if (t.pinned) return `${head}<span class="ntc-tab-pin">📌</span>${cDot}${tp.flag || `<span class="ntc-tab-ini">${esc(initials(tp.label))}</span>`}</div>`;
         return `${head}${cDot}${tp.flag}<span class="ntc-tab-title">${esc(tp.label)}</span><button class="ntc-tab-x" title="Close tab">×</button></div>`;
@@ -425,18 +444,17 @@
         const cStyle = t.color ? ` style="--tab-c:${esc(t.color)}"` : '';
         const mark = t.pinned ? '<span class="ntc-item-pin">📌</span>' : '<span class="ntc-dot"></span>';
         if (ui.renameNote === t.id) {
-            return `<div class="${cls}"${cStyle} data-id="${esc(t.id)}">${mark}<input class="ntc-finput" data-ninput="${esc(t.id)}" value="${esc(name)}" maxlength="120" spellcheck="false"></div>`;
+            return `<div class="${cls}"${cStyle} data-id="${esc(t.id)}">${mark}<input class="ntc-finput" data-ninput="${esc(t.id)}" value="${esc(name)}" maxlength="160" spellcheck="false"></div>`;
         }
         const n = cardCount(t);
-        const date = shortDate(t.created || t.createdAt);
-        const meta = `<span class="ntc-meta">${n ? `<span class="ntc-meta-n" title="${n} card${n === 1 ? '' : 's'}">${n}</span>` : ''}${date ? `<span class="ntc-meta-d">${date}</span>` : ''}</span>`;
-        const tip = `${name}${n ? ` · ${n} card${n === 1 ? '' : 's'}` : ''}${date ? ` · ${date}` : ''}`;
+        const meta = n ? `<span class="ntc-meta"><span class="ntc-meta-n" title="${n} card${n === 1 ? '' : 's'}">${n}</span></span>` : '';
+        const tip = `${name}${n ? ` · ${n} card${n === 1 ? '' : 's'}` : ''}`;
         return `<div class="${cls}"${cStyle} data-id="${esc(t.id)}" title="${esc(tip)}">${mark}${tp.flag}<span class="ntc-item-name">${esc(tp.label)}</span>${meta}<button class="ntc-more" data-more="${esc(t.id)}" title="Menu">⋯</button></div>`;
     }
 
     function folderHtml(f, list) {
         const head = ui.renameFolder === f.id
-            ? `<input class="ntc-finput" data-finput="${esc(f.id)}" value="${esc(f.name)}" maxlength="60" spellcheck="false">`
+            ? `<input class="ntc-finput" data-finput="${esc(f.id)}" value="${esc(f.name)}" maxlength="160" spellcheck="false">`
             : (() => {
                 const tp = titleParts(f.name);
                 return `${tp.flag}<span class="ntc-fname" title="${esc(f.name)}">${esc(tp.label)}</span><span class="ntc-fcount">${list.length}</span>`
@@ -592,7 +610,7 @@
         const s = C.closeSets(tabs(), id);
         showMenu(e.clientX, e.clientY, [
             { label: t.pinned ? 'Unpin Tab' : 'Pin Tab', run: () => pinToggle(id) },
-            { label: 'Rename…', run: () => startNoteRename(id) },
+            { label: 'Rename…', run: () => startTabRename(id) },
             { sep: true },
             { colors: true, current: t.color || null, onPick: c => setNotesColor([id], c) },
             { sep: true },
@@ -676,7 +694,23 @@
         if (!strip) return;
         const idOf = e => { const el = e.target.closest('.ntc-tab'); return el ? el.dataset.id : null; };
 
+        const tInput = strip.querySelector('.ntc-tab-input');
+        if (tInput) {
+            let done = false;
+            const finish = ok => {
+                if (done) return;
+                done = true;
+                finishTabRename(tInput.dataset.tinput, ok ? tInput.value : '');
+            };
+            tInput.focus(); tInput.select();
+            tInput.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); });
+            tInput.addEventListener('blur', () => finish(true));
+            tInput.addEventListener('click', e => e.stopPropagation());
+            tInput.addEventListener('mousedown', e => e.stopPropagation());
+        }
+
         strip.addEventListener('click', e => {
+            if (e.target.closest('.ntc-tab-input')) return;
             const id = idOf(e);
             if (!id) return;
             if (e.target.closest('.ntc-tab-x')) { e.stopPropagation(); closeTabs([id]); return; }
@@ -685,8 +719,9 @@
         strip.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
         strip.addEventListener('auxclick', e => { const id = idOf(e); if (id && e.button === 1) { e.preventDefault(); closeTabs([id]); } });
         strip.addEventListener('dblclick', e => {
+            if (e.target.closest('.ntc-tab-x, .ntc-tab-input')) return;
             const id = idOf(e);
-            if (id) startNoteRename(id); else newTab();
+            if (id) startTabRename(id); else newTab();
         });
         strip.addEventListener('contextmenu', e => { const id = idOf(e); if (id) { e.preventDefault(); tabMenu(e, id); } });
         strip.addEventListener('scroll', () => { ui.tabScroll = strip.scrollLeft; });
@@ -758,6 +793,7 @@
             input.addEventListener('click', e => e.stopPropagation());
         }
 
+        let clickTimer = null;
         p.addEventListener('click', e => {
             if (dnd.suppressClick) { dnd.suppressClick = false; return; }
             const fadd = e.target.closest('[data-fadd]');
@@ -770,7 +806,9 @@
             if (fh) {
                 if (e.target.closest('.ntc-finput')) return;
                 if (e.target.closest('.ntc-caret')) { toggleFolder(fh.dataset.fhead); return; }
-                setScope(fh.dataset.fhead);
+                const fid = fh.dataset.fhead;
+                clearTimeout(clickTimer);
+                clickTimer = setTimeout(() => setScope(fid), 190);
                 return;
             }
             const it = e.target.closest('.ntc-item');
@@ -804,12 +842,27 @@
             }
             ui.selected.clear();
             ui.anchorId = id;
-            activate(id);
-            setTimeout(() => $('ntc-list')?.focus({ preventScroll: true }), 0);
+            clearTimeout(clickTimer);
+            if (id === STATE.notesActiveTab && C.isOpen(note)) {
+                activate(id);
+                setTimeout(() => $('ntc-list')?.focus({ preventScroll: true }), 0);
+            } else {
+                clickTimer = setTimeout(() => {
+                    activate(id);
+                    setTimeout(() => $('ntc-list')?.focus({ preventScroll: true }), 0);
+                }, 170);
+            }
         });
         p.addEventListener('dblclick', e => {
+            clearTimeout(clickTimer);
             const fh = e.target.closest('.ntc-fhead');
-            if (fh && e.target.closest('.ntc-fname')) { ui.renameFolder = fh.dataset.fhead; refreshPanel(); return; }
+            if (fh && !e.target.closest('.ntc-caret, .ntc-finput, button')) {
+                ui.renameNote = null;
+                ui.renameTab = null;
+                ui.renameFolder = fh.dataset.fhead;
+                refreshPanel();
+                return;
+            }
             const it = e.target.closest('.ntc-item');
             if (it && !e.target.closest('.ntc-finput, button')) startNoteRename(it.dataset.id);
         });

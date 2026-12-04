@@ -12348,7 +12348,7 @@ function _buildExportTabTitle() {
         const excCount = filters.excludeBanks.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean).length;
         if (excCount > 0) parts.push(`🚫${excCount} banks`);
     }
-    if (parts.length === 0) return 'Export ' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    if (parts.length === 0) return '';
     // (translated)
     const prefix = PARSER_STATE.testMode ? '🧪 TEST — ' : '';
     return prefix + parts.join(' — ');
@@ -12389,7 +12389,7 @@ function importToProject() {
 
     const block = lines.join('\n');
     // Build descriptive tab title from active filters
-    const tabTitle = _buildExportTabTitle();
+    const tabTitle = _buildExportTabTitle() || 'Parser Base';
     // Always create a new Notes tab
     const newTab = {
         id: 'tab-parser-' + Date.now(),

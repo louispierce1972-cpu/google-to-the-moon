@@ -363,7 +363,7 @@ function prHandleAction(act, ds, ctx) {
             const lines = prSelectedLines(scope, idxOf);
             if (!lines.length) { toast('No cards in this view', 'warning'); return; }
             const scopeLabel = prScopeLabel(view);
-            const title = [_buildExportTabTitle(), scopeLabel].filter(Boolean).join(' — ');
+            const title = [_buildExportTabTitle(), scopeLabel].filter(Boolean).join(' — ') || 'Parser Base';
             return prPushNote(title, lines, 'Parser');
         }
         default: return undefined;
