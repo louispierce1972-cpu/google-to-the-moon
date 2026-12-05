@@ -17,6 +17,76 @@ var _CCG_DATE_LAYOUTS = ['A','B','C','D','E'];
 function _ccgEsc(s){if(!s)return '';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function _ccgFmtNum(n){var d=(n||'').replace(/\D/g,'').slice(0,16);return d.replace(/(.{4})/g,'$1 ').trim();}
 
+function _ccgParseCardDump(raw) {
+    var text = String(raw || '').trim();
+    if (!text) return null;
+
+    var lines = text.split(/\r?\n/).map(function(l){ return l.trim(); }).filter(Boolean);
+    var res = {};
+
+    for (var i = 0; i < lines.length; i++) {
+        var clean = lines[i].replace(/^[^A-Za-z0-9\u0400-\u04FF]+/, '').trim();
+        var m = clean.match(/^([A-Za-z\u0400-\u04FF0-9 _.-]{2,24})\s*[:=]\s*(.+)$/);
+        if (!m) continue;
+        var key = m[1].trim().toLowerCase();
+        var val = m[2].trim();
+
+        if (/^(cc|card|card\s*number|pan|number|\u043d\u043e\u043c\u0435\u0440(\s*\u043a\u0430\u0440\u0442\u044b)?)$/.test(key)) {
+            var d = val.replace(/\D/g, '');
+            if (d.length >= 13 && d.length <= 19) res.cardNumber = d.slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
+        } else if (/^(validity|valid|exp|exp\.?|expiry|expiration|date|\u0441\u0440\u043e\u043a)$/.test(key)) {
+            var em = val.match(/(\d{1,2})\s*[\/.\-]\s*(\d{2,4})/);
+            if (em) {
+                var mm = em[1].length < 2 ? '0' + em[1] : em[1];
+                var yy = em[2].length === 4 ? em[2].slice(-2) : (em[2].length < 2 ? '0' + em[2] : em[2]);
+                res.expiry = mm + '/' + yy;
+            }
+        } else if (/^(cvv|cvc|cvv2|cvc2|csc|security(\s*code)?)$/.test(key)) {
+            var cm = val.match(/\b(\d{3,4})\b/);
+            if (cm) res.cvv = cm[1];
+        } else if (/^(holder|cardholder|card\s*holder|name|full\s*name|owner|\u0438\u043c\u044f)$/.test(key)) {
+            var h = val.replace(/\s+/g, ' ').trim();
+            if (h) res.holderName = h.toUpperCase();
+        }
+    }
+
+    if (!res.cardNumber && text.indexOf('|') !== -1) {
+        var parts = text.split('|').map(function(p){ return p.trim(); });
+        var pan = (parts[0] || '').replace(/\D/g, '');
+        if (pan.length >= 13 && pan.length <= 19) {
+            res.cardNumber = pan.slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
+            if (parts[1] && /^\d{1,2}\/\d{2,4}$/.test(parts[1])) {
+                var sp = parts[1].split('/');
+                res.expiry = (sp[0].length < 2 ? '0' + sp[0] : sp[0]) + '/' + sp[1].slice(-2);
+                if (parts[2] && /^\d{3,4}$/.test(parts[2])) res.cvv = parts[2];
+                if (parts[3] && /[A-Za-z\u0400-\u04FF]/.test(parts[3])) res.holderName = parts[3].replace(/\s+/g, ' ').trim().toUpperCase();
+            } else if (parts[1] && /^\d{1,2}$/.test(parts[1]) && parts[2] && /^\d{2,4}$/.test(parts[2])) {
+                res.expiry = (parts[1].length < 2 ? '0' + parts[1] : parts[1]) + '/' + parts[2].slice(-2);
+                if (parts[3] && /^\d{3,4}$/.test(parts[3])) res.cvv = parts[3];
+                if (parts[4] && /[A-Za-z\u0400-\u04FF]/.test(parts[4])) res.holderName = parts[4].replace(/\s+/g, ' ').trim().toUpperCase();
+            }
+        }
+    }
+
+    if (!res.cardNumber) {
+        var pm = text.match(/(?:\d[\s-]?){13,19}/);
+        if (pm) {
+            var pd = pm[0].replace(/\D/g, '');
+            if (pd.length >= 13 && pd.length <= 19) res.cardNumber = pd.slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
+        }
+    }
+    if (!res.expiry) {
+        var ex = text.match(/\b(0?[1-9]|1[0-2])\s*\/\s*(\d{2,4})\b/);
+        if (ex) res.expiry = (ex[1].length < 2 ? '0' + ex[1] : ex[1]) + '/' + ex[2].slice(-2);
+    }
+
+    var count = Object.keys(res).length;
+    var multi = lines.length > 1 || text.indexOf('|') !== -1 || text.indexOf(':') !== -1;
+    if (count === 0) return null;
+    if (!multi && count === 1 && res.cardNumber) return null;
+    return res;
+}
+
 function _ccgDateHTML(exp, layout) {
     var e = _ccgEsc(exp || 'MM/YY');
     switch(layout || 'A') {
@@ -132,6 +202,7 @@ function _renderCreditCardGenerator() {
                 '</div></div>'+
                 '<div style="flex:1"></div>'+
                 '<div class="ccg-actions">'+
+                    '<button class="ccg-btn" id="ccg-paste-data" title="Paste card text from clipboard">📋 Paste Data</button>'+
                     '<button class="ccg-btn ccg-btn-download" id="ccg-dl-front">📥 Front PNG</button>'+
                     '<button class="ccg-btn ccg-btn-download" id="ccg-dl-back">📥 Back PNG</button>'+
                 '</div>'+
@@ -175,6 +246,61 @@ function _ccgBindEvents() {
     el=document.getElementById('ccg-skin-input'); if(el)el.addEventListener('change',function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){ccg.skinImage=ev.target.result;_renderCreditCardGenerator();toast('Skin applied!','success');};r.readAsDataURL(f);});
     el=document.getElementById('ccg-remove-skin'); if(el)el.addEventListener('click',function(){ccg.skinImage=null;_renderCreditCardGenerator();});
 
+    function applyParsedDump(rawText) {
+        var parsed = _ccgParseCardDump(rawText);
+        if (!parsed) return false;
+        if (parsed.cardNumber) {
+            ccg.cardNumber = parsed.cardNumber;
+            var nEl = document.getElementById('ccg-number');
+            if (nEl) nEl.value = parsed.cardNumber;
+        }
+        if (parsed.expiry) {
+            ccg.expiry = parsed.expiry;
+            var eEl = document.getElementById('ccg-expiry');
+            if (eEl) eEl.value = parsed.expiry;
+        }
+        if (parsed.cvv) {
+            ccg.cvv = parsed.cvv;
+            var cEl = document.getElementById('ccg-cvv');
+            if (cEl) cEl.value = parsed.cvv;
+        }
+        if (parsed.holderName) {
+            ccg.holderName = parsed.holderName;
+            var hEl = document.getElementById('ccg-holder');
+            if (hEl) hEl.value = parsed.holderName;
+        }
+        lu();
+        var summary = [parsed.cardNumber, parsed.expiry, parsed.cvv, parsed.holderName].filter(Boolean).join(' · ');
+        if (typeof toast === 'function') toast('Parsed: ' + summary, 'success');
+        return true;
+    }
+
+    var formEl = area.querySelector('.ccg-form');
+    if (formEl) {
+        formEl.addEventListener('paste', function(e) {
+            var txt = e.clipboardData && e.clipboardData.getData('text/plain');
+            if (txt && applyParsedDump(txt)) {
+                e.preventDefault();
+            }
+        });
+    }
+
+    el=document.getElementById('ccg-paste-data'); if(el)el.addEventListener('click',function(){
+        if (navigator.clipboard && navigator.clipboard.readText) {
+            navigator.clipboard.readText().then(function(txt){
+                if (!applyParsedDump(txt)) {
+                    if (typeof toast === 'function') toast('Could not find card data in clipboard', 'warning');
+                }
+            }).catch(function(){
+                var manual = prompt('Paste card data text:');
+                if (manual && !applyParsedDump(manual) && typeof toast === 'function') toast('Could not parse card data', 'warning');
+            });
+        } else {
+            var manual = prompt('Paste card data text:');
+            if (manual && !applyParsedDump(manual) && typeof toast === 'function') toast('Could not parse card data', 'warning');
+        }
+    });
+
     el=document.getElementById('ccg-dl-front'); if(el)el.addEventListener('click',function(){_ccgDownloadPNG('ccg-front-card','CreditCard_Front_'+Date.now()+'.png');});
     el=document.getElementById('ccg-dl-back'); if(el)el.addEventListener('click',function(){_ccgDownloadPNG('ccg-back-card','CreditCard_Back_'+Date.now()+'.png');});
 }
@@ -189,4 +315,8 @@ function _ccgCapture(el,fn){
     html2canvas(el,{scale:2,backgroundColor:null,useCORS:true,allowTaint:true,logging:false}).then(function(c){
         var a=document.createElement('a');a.download=fn;a.href=c.toDataURL('image/png');a.click();toast('Downloaded: '+fn,'success');
     }).catch(function(e){console.error(e);toast('Export failed','error');});
+}
+
+if (typeof module === 'object' && module.exports) {
+    module.exports = { _ccgParseCardDump: _ccgParseCardDump };
 }
