@@ -324,11 +324,18 @@ function _renderCreditCardGenerator() {
                         '<div class="ccg-form-group"><label class="ccg-form-label">Bank Name</label><input type="text" class="ccg-form-input" id="ccg-bank" placeholder="PREMIUM BANK" value="'+_ccgEsc(ccg.bankName)+'"></div>'+
                         '<div class="ccg-form-group-md"><label class="ccg-form-label">Network</label><select class="ccg-form-select" id="ccg-network">'+no+'</select></div>'+
                         '<div class="ccg-form-group-md"><label class="ccg-form-label">Scene / View</label><select class="ccg-form-select" id="ccg-scene-view">'+
-                            '<option value="table"'+(ccg.sceneView!=='car'?' selected':'')+'>Table (Top-Down)</option>'+
+                            '<option value="table"'+(!ccg.sceneView||ccg.sceneView==='table'?' selected':'')+'>Table (Top-Down)</option>'+
                             '<option value="car"'+(ccg.sceneView==='car'?' selected':'')+'>Car (In Hand)</option>'+
+                            '<option value="monitor"'+(ccg.sceneView==='monitor'?' selected':'')+'>Monitor (Browser Blur)</option>'+
+                            '<option value="laptop"'+(ccg.sceneView==='laptop'?' selected':'')+'>Laptop (Keyboard)</option>'+
+                            '<option value="window"'+(ccg.sceneView==='window'?' selected':'')+'>Window (Daylight)</option>'+
+                            '<option value="wallet"'+(ccg.sceneView==='wallet'?' selected':'')+'>Wallet (Cardholder)</option>'+
+                            '<option value="jeans"'+(ccg.sceneView==='jeans'?' selected':'')+'>Jeans (On Lap)</option>'+
+                            '<option value="couch"'+(ccg.sceneView==='couch'?' selected':'')+'>Couch (Evening)</option>'+
+                            '<option value="counter"'+(ccg.sceneView==='counter'?' selected':'')+'>Counter (Angled)</option>'+
                         '</select></div>'+
                     '</div>'+
-                    (ccg.sceneView === 'car' ?
+                    (ccg.sceneView && ccg.sceneView !== 'table' ?
                     '<div class="ccg-form-row ccg-hand-row">'+
                         '<div class="ccg-form-group-md" style="flex:0 0 auto"><label class="ccg-form-label">Hand</label>'+
                             '<div class="ccg-hand-toggle">'+

@@ -27,11 +27,54 @@
     ];
 
     const WEARS = [
-        'authentic light wear, fine hairline scratches on the card PVC and metallic chip',
-        'subtle everyday pocket wear and faint micro-scratches across the PVC surface and gold EMV chip',
-        'minimal realistic handling marks, tiny surface scuffs on the card body and metallic chip',
-        'light natural edge wear and delicate hairline scratches on the card surface and chip',
+        'light everyday surface scuffs, faint micro-scratches, and moderately worn edges and corners from regular pocket carry (not brand-new and not heavily damaged or dirty)',
+        'subtle handling marks, light surface wear, and slightly scuffed edges and corners from normal daily use (clean, never overly damaged)',
+        'mild pocket wear, delicate micro-scratches across the PVC, and gently worn corners/edges (keeping all printed and embossed text completely clear)',
+        'natural light wear with subtle surface scuffs and softly worn edges/corners from everyday use (without heavy scratches over text)',
     ];
+
+    const HAND_SCENES = {
+        car: {
+            setting: 'taken inside a car interior near the steering wheel and door panel (or above the center console armrest)',
+            lighting: 'muted cabin window daylight or soft ambient car light',
+            bgBlur: 'dark car dashboard, steering wheel, and cabin interior',
+        },
+        monitor: {
+            setting: 'taken in front of a desktop monitor or laptop screen showing a heavily blurred light browser / Google search page',
+            lighting: 'ordinary room light mixed with a soft screen glow along the edge of the card',
+            bgBlur: 'out-of-focus bright browser screen and desk edge',
+        },
+        laptop: {
+            setting: 'first-person slightly tilted overhead shot held just above an open laptop keyboard and trackpad',
+            lighting: 'natural indoor desk lighting',
+            bgBlur: 'blurred laptop palm rest, dark keyboard keys, and desk surface',
+        },
+        window: {
+            setting: 'taken near a home window with blinds or sheer curtains',
+            lighting: 'soft natural outdoor daylight coming from the window',
+            bgBlur: 'out-of-focus window blinds, curtains, and soft daylight',
+        },
+        wallet: {
+            setting: 'showing the card pulled three-quarters out of a slim dark leather wallet or cardholder held in hand',
+            lighting: 'casual indoor natural light',
+            bgBlur: 'softly blurred leather cardholder texture and indoor background',
+        },
+        jeans: {
+            setting: 'casual on-the-go shot held just above dark denim jeans / trouser lap',
+            lighting: 'everyday ambient daylight or indoor light',
+            bgBlur: 'softly out-of-focus denim fabric texture',
+        },
+        couch: {
+            setting: 'evening indoor snapshot held in front of a dark leather or fabric couch/armchair',
+            lighting: 'warm everyday indoor lamp light',
+            bgBlur: 'blurred dark sofa texture and dim cozy room background',
+        },
+        counter: {
+            setting: 'slightly tilted casual angle held just above a light stone or wooden kitchen countertop',
+            lighting: 'natural indoor kitchen lighting',
+            bgBlur: 'softly blurred countertop grain and subtle hand shadow',
+        },
+    };
 
     const COLOR_FINISH = {
         silver: 'brushed anodized silver-metallic PVC with fine directional grain',
@@ -175,24 +218,27 @@
         const bank = String(card.bankName || '').trim();
         const net = NETWORK_LOGO[card.cardNetwork] || String(card.cardNetwork || 'VISA').toUpperCase();
 
-        if (card.sceneView === 'car') {
+        const wear = pickVariant(WEARS, o.prevWearIndex, typeof o.seed === 'number' ? o.seed + 2 : undefined);
+
+        if (card.sceneView && card.sceneView !== 'table') {
+            const scene = HAND_SCENES[card.sceneView] || HAND_SCENES.car;
             const bankPart = bank ? `bank branding '${bank}', ` : '';
             const skinToneText = SKIN_TONES[card.skinTone] || SKIN_TONES.light;
             const handDesc = card.handGender === 'female'
                 ? `a woman's hand with ${skinToneText}, neat natural nails`
                 : `a man's hand with ${skinToneText}, natural skin texture and subtle knuckles`;
             const prompt =
-                `Candid casual smartphone snapshot taken inside a car interior, ${handDesc} pinching the physical matte PVC membership card from the reference image strictly by the very bottom edge or bottom corner only — fingers MUST NOT cover, touch, or obscure the card number, expiration date, cardholder name, EMV chip, bank branding, or network logo. ` +
-                `Card is held near the steering wheel and door panel (or resting above the center console armrest) with all front details 100% unobstructed and legible. ` +
+                `Everyday candid iPhone photo ${scene.setting}, ${handDesc} pinching the physical matte PVC membership card from the reference image strictly by the very bottom edge or bottom corner only — fingers MUST NOT cover, touch, or obscure the card number, expiration date, cardholder name, EMV chip, bank branding, or network logo. ` +
+                `Slightly casual, unposed handheld framing where all front details stay 100% unobstructed and readable. ` +
                 `Keep the exact custom card skin artwork, colors, card number '${num}', expiration date '${exp}' (${dateLayoutRule(exp, card.dateLayout)}), cardholder name '${holder}', ${bankPart}EMV chip, contactless icon, and '${net}' logo in their exact positions from the reference. ` +
-                `Realistic 3D embossed digits with subtle edge highlights and light micro-scuffs on the PVC surface. ` +
-                `Authentic imperfect mobile photography aesthetic without any AI polish or studio look: slight lens haze and soft optical bloom from cabin window light or muted phone flash, slightly soft handheld focus with subtle motion softness, shallow depth of field heavily blurring the dark car dashboard, steering wheel, and cabin interior in the background, visible ISO noise/grain and mild smartphone camera compression. ` +
-                `Not overly sharp, no studio lighting, no CGI smoothness, raw unedited real-life phone photo.`;
+                `Give the card ${wear.value}; do NOT over-scratch over the text so every digit and letter remains crisp and easy to read. ` +
+                `Genuine unedited smartphone photography aesthetic (no AI gloss, no studio lighting, no overly crisp CGI hyperrealism): ${scene.lighting}, subtle smartphone ISO grain/noise, slightly imperfect handheld focus and shallow depth of field blurring the ${scene.bgBlur} in the background, slight lens softness and natural mobile compression. ` +
+                `Authentic everyday iPhone snapshot with zero studio polish.`;
             return {
                 prompt,
                 surfaceIndex: o.prevIndex ?? -1,
                 lightIndex: o.prevLightIndex ?? -1,
-                wearIndex: o.prevWearIndex ?? -1,
+                wearIndex: wear.index,
             };
         }
 
@@ -200,7 +246,6 @@
 
         const surf = pickVariant(SURFACES, o.prevIndex, o.seed);
         const light = pickVariant(LIGHTINGS, o.prevLightIndex, typeof o.seed === 'number' ? o.seed + 1 : undefined);
-        const wear = pickVariant(WEARS, o.prevWearIndex, typeof o.seed === 'number' ? o.seed + 2 : undefined);
 
         const typeParts = [card.cardType, card.cardLevel].filter(Boolean).map(x => String(x).toLowerCase());
         const hasSkin = !!card.skinImage;
@@ -217,17 +262,17 @@
         elements.push(`contactless icon, and "${net}" logo in their proper positions`);
 
         const skinLine = hasSkin
-            ? 'Preserve the exact custom card background artwork, colors, and graphic design from the reference card image, translated onto real matte-satin laminated PVC (not flat digital or glossy toy plastic). '
+            ? 'Preserve the exact custom card background artwork, colors, and graphic design from the reference card image, translated onto real matte-satin laminated PVC (not flat digital or glossy plastic). '
             : '';
 
         const prompt =
-            `Strict 90-degree top-down flat-lay smartphone photo of the physical ${cardDesc} centered on a ${surf.value}, ` +
-            `matching the framing where the card takes up roughly half the frame width. ` +
+            `Everyday candid top-down iPhone photo (near 90-degree flat-lay, slightly casual real-life framing) of the physical ${cardDesc} resting on a ${surf.value}, ` +
+            `taking up roughly half the frame width. ` +
             skinLine +
             `Keep the ${elements.join(', ')}. ` +
-            `Give the card realistic physical thickness with a subtle beveled white/core edge catching light, realistic gold EMV chip with fine etched contact pads, and embossed 3D digits and letters with metallic edge highlights and crisp micro-shadows under ${light.value}. ` +
-            `Avoid any flat CG or cheap glossy plastic look; add ${wear.value}, and natural iPhone camera grain with sharp focus across the whole frame. ` +
-            `No studio lighting, no shallow depth-of-field blur, no watermarks.`;
+            `Realistic physical PVC thickness with slightly worn beveled edges, gold EMV chip, and subtle embossed 3D digits under ${light.value}. ` +
+            `Add ${wear.value}; do NOT place heavy scratches over the text so all numbers and letters stay completely legible. ` +
+            `Authentic unedited smartphone photo look: subtle iPhone ISO grain, slightly imperfect natural focus, no AI gloss, no studio lighting, no overly sharp CGI hyperrealism, no watermarks.`;
 
         return {
             prompt,
@@ -254,5 +299,5 @@
         return { prompt, skinIndex: style.index };
     }
 
-    return { SURFACES, LIGHTINGS, WEARS, SKIN_TONES, normNetwork, formatCardNum, matchBinInSources, buildPrompt, buildSkinPrompt };
+    return { SURFACES, LIGHTINGS, WEARS, SKIN_TONES, HAND_SCENES, normNetwork, formatCardNum, matchBinInSources, buildPrompt, buildSkinPrompt };
 });

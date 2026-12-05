@@ -41,13 +41,14 @@ test('buildPrompt: includes exact card number, expiry, holder, bank, and 90-degr
         cardType: 'CREDIT',
         cardLevel: 'CLASSIC',
     }, { seed: 0 });
-    assert.ok(res.prompt.includes('Strict 90-degree top-down flat-lay smartphone photo'));
+    assert.ok(res.prompt.includes('Everyday candid top-down iPhone photo'));
     assert.ok(res.prompt.includes('"4297 6901 7367 0094"'));
     assert.ok(res.prompt.includes('"12/26"'));
     assert.ok(res.prompt.includes('"ANGEL BEVERLY JOHNSON"'));
     assert.ok(res.prompt.includes('"Rakuten"'));
     assert.ok(res.prompt.includes('"VISA"'));
-    assert.ok(res.prompt.includes('No studio lighting, no shallow depth-of-field blur, no watermarks.'));
+    assert.ok(res.prompt.includes('do NOT place heavy scratches over the text'));
+    assert.ok(res.prompt.includes('no AI gloss, no studio lighting, no overly sharp CGI hyperrealism, no watermarks.'));
 });
 
 test('buildPrompt: consecutive calls with different seeds produce distinct surfaces/lighting', () => {
@@ -98,9 +99,10 @@ test('buildPrompt: car scene generates candid car interior smartphone prompt wit
         handGender: 'female',
         skinTone: 'brown',
     }, { seed: 0 });
-    assert.ok(res.prompt.includes('Candid casual smartphone snapshot taken inside a car interior'));
+    assert.ok(res.prompt.includes('Everyday candid iPhone photo taken inside a car interior'));
     assert.ok(res.prompt.includes('strictly by the very bottom edge or bottom corner only'));
     assert.ok(res.prompt.includes('fingers MUST NOT cover, touch, or obscure'));
+    assert.ok(res.prompt.includes('do NOT over-scratch over the text'));
     assert.ok(res.prompt.includes("a woman's hand with medium-dark brown skin tone, neat natural nails"));
     assert.ok(res.prompt.includes('physical matte PVC membership card'));
     assert.ok(!res.prompt.toLowerCase().includes('credit card'));
@@ -109,7 +111,7 @@ test('buildPrompt: car scene generates candid car interior smartphone prompt wit
     assert.ok(res.prompt.includes("'JOHN DOE'"));
     assert.ok(res.prompt.includes("bank branding 'Rakuten'"));
     assert.ok(res.prompt.includes("'VISA' logo"));
-    assert.ok(res.prompt.includes('raw unedited real-life phone photo.'));
+    assert.ok(res.prompt.includes('Authentic everyday iPhone snapshot with zero studio polish.'));
 
     const maleRes = P.buildPrompt({
         cardNumber: '4297 6901 7367 0094',
@@ -121,6 +123,19 @@ test('buildPrompt: car scene generates candid car interior smartphone prompt wit
         skinTone: 'dark',
     }, { seed: 0 });
     assert.ok(maleRes.prompt.includes("a man's hand with deep dark brown skin tone, natural skin texture and subtle knuckles"));
+
+    ['monitor', 'laptop', 'window', 'wallet', 'jeans', 'couch', 'counter'].forEach((scene) => {
+        const sRes = P.buildPrompt({
+            cardNumber: '4297 6901 7367 0094',
+            expiry: '12/26',
+            holderName: 'JOHN DOE',
+            cardNetwork: 'visa',
+            sceneView: scene,
+        }, { seed: 0 });
+        assert.ok(sRes.prompt.includes('Everyday candid iPhone photo'), `missing iPhone style for ${scene}`);
+        assert.ok(sRes.prompt.includes('zero studio polish'), `missing anti-studio rule for ${scene}`);
+        assert.ok(!sRes.prompt.toLowerCase().includes('credit card'), `should avoid trigger words for ${scene}`);
+    });
 });
 
 test('buildSkinPrompt: creates blank CR80 texture prompt without numbers or chips', () => {
