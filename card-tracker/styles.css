@@ -32185,7 +32185,6 @@ tr.row-selected td {
 .bdb-archive-modal-text { padding: 16px; margin: 0; font-size: 12px; font-family: var(--font-mono); color: var(--text-secondary); white-space: pre-wrap; overflow-y: auto; flex: 1; line-height: 1.6; }
 .bdb-archive-modal-actions { padding: 10px 16px; border-top: 1px solid rgba(255,255,255,.06); display: flex; gap: 8px; }
 
-<<<<<<< HEAD
 /* === BILLING ACTIVITY === */
 .billing-textarea { width: 100%; background: rgba(255,255,255,.03); border: 1px solid rgba(168,85,247,.2); border-radius: 8px; color: var(--text-primary, #e2e8f0); font-family: var(--font-mono, monospace); font-size: 11px; padding: 10px 12px; resize: vertical; line-height: 1.6; margin-top: 8px; transition: border-color .2s; }
 .billing-textarea:focus { outline: none; border-color: rgba(168,85,247,.5); box-shadow: 0 0 0 2px rgba(168,85,247,.1); }
@@ -32215,7 +32214,6 @@ tr.row-selected td {
 .billing-idx { color: var(--text-dim); font-size: 10px; }
 .billing-amt-charged { color: #22c55e; font-family: var(--font-mono); font-weight: 600; }
 .billing-date { color: var(--text-secondary); font-size: 11px; }
-=======
 /* ═══ BILLING PARSER ═══ */
 .pz-drop-billing { border-color: rgba(168,85,247,.3) !important; }
 .pz-drop-billing:hover { border-color: rgba(168,85,247,.6) !important; background: rgba(168,85,247,.04) !important; }
