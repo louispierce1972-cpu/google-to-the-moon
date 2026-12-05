@@ -47,6 +47,17 @@ function _ccgParseCardDump(raw) {
         } else if (/^(holder|cardholder|card\s*holder|name|full\s*name|owner|\u0438\u043c\u044f)$/.test(key)) {
             var h = val.replace(/\s+/g, ' ').trim();
             if (h) res.holderName = h.toUpperCase();
+        } else if (/^(bank|issuer|\u0431\u0430\u043d\u043a)$/.test(key)) {
+            var b = val.replace(/\s*\[[A-Z]{2,3}\]\s*$/i, '').replace(/\s+/g, ' ').trim();
+            if (b) res.bankName = b.toUpperCase();
+        } else if (/^(card\s*type|type|network|brand|\u0442\u0438\u043f(\s*\u043a\u0430\u0440\u0442\u044b)?)$/.test(key)) {
+            var low = val.toLowerCase();
+            if (low.indexOf('visa') !== -1) res.cardNetwork = 'visa';
+            else if (low.indexOf('master') !== -1) res.cardNetwork = 'mastercard';
+            else if (low.indexOf('amex') !== -1 || low.indexOf('american') !== -1) res.cardNetwork = 'amex';
+            else if (low.indexOf('jcb') !== -1) res.cardNetwork = 'jcb';
+            else if (low.indexOf('discover') !== -1) res.cardNetwork = 'discover';
+            else if (low.indexOf('union') !== -1) res.cardNetwork = 'unionpay';
         }
     }
 
@@ -99,13 +110,37 @@ function _ccgDateHTML(exp, layout) {
     }
 }
 
+function _ccgBankInitials(name) {
+    var skip = { OF:1, THE:1, AND:1, DE:1, LA:1, CO:1, LTD:1, INC:1, LLC:1, BANK:1 };
+    var words = String(name || '').toUpperCase().replace(/[^A-Z0-9\u0400-\u04FF\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
+    var core = words.filter(function(w){ return !skip[w]; });
+    var src = core.length >= 2 ? core : words;
+    if (!src.length) return '';
+    if (src.length === 1) return src[0].slice(0, 3);
+    return src.slice(0, 3).map(function(w){ return w[0]; }).join('');
+}
+
+function _ccgRenderBankMark(bankName) {
+    var b = String(bankName || '').trim();
+    if (!b) return '<div class="ccg-bank-brand"></div>';
+    var ini = _ccgBankInitials(b);
+    var svg = '<svg class="ccg-bank-emblem" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">' +
+        '<defs><linearGradient id="ccgEmG" x1="0" y1="0" x2="1" y2="1">' +
+        '<stop offset="0%" stop-color="rgba(255,255,255,0.92)"/><stop offset="100%" stop-color="rgba(212,212,216,0.62)"/>' +
+        '</linearGradient></defs>' +
+        '<path d="M18 3L31 8.5V18C31 25.5 25.4 30.8 18 33C10.6 30.8 5 25.5 5 18V8.5L18 3Z" fill="rgba(255,255,255,0.10)" stroke="url(#ccgEmG)" stroke-width="1.6"/>' +
+        '<text x="18" y="21.5" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="'+(ini.length>2?'9.5':'11')+'" font-weight="800" letter-spacing="0.5" fill="rgba(255,255,255,0.92)">'+_ccgEsc(ini)+'</text>' +
+    '</svg>';
+    return '<div class="ccg-bank-brand">' + svg + '<span class="ccg-bank-title">' + _ccgEsc(b) + '</span></div>';
+}
+
 function _ccgRenderFront(ccg) {
     var num = _ccgFmtNum(ccg.cardNumber);
     var holder = (ccg.holderName || 'CARDHOLDER NAME').toUpperCase();
     var net = _CCG_NETWORK_LOGOS[ccg.cardNetwork] || _CCG_NETWORK_LOGOS.visa;
     var bank = ccg.customLogo
         ? '<div class="ccg-bank-logo"><img src="'+ccg.customLogo+'" alt="Logo"></div>'
-        : '<div class="ccg-bank-name">'+_ccgEsc(ccg.bankName||'')+'</div>';
+        : _ccgRenderBankMark(ccg.bankName);
     var bg = ccg.skinImage
         ? 'background-image:url('+ccg.skinImage+');background-size:cover;background-position:center;'
         : '';
@@ -190,7 +225,7 @@ function _renderCreditCardGenerator() {
                 '<div class="ccg-form-group-md"><label class="ccg-form-label">Card Network</label><select class="ccg-form-select" id="ccg-network">'+no+'</select></div>'+
             '</div>'+
             '<div class="ccg-form-row">'+
-                '<div class="ccg-form-group"><label class="ccg-form-label">Bank Name</label><input type="text" class="ccg-form-input" id="ccg-bank" placeholder="PREMIUM BANK" value="'+_ccgEsc(ccg.bankName)+'"></div>'+
+                '<div class="ccg-form-group"><label class="ccg-form-label">Bank Name</label><input type="text" class="ccg-form-input" id="ccg-bank" placeholder="Bank Name (optional)" value="'+_ccgEsc(ccg.bankName)+'"></div>'+
                 '<div class="ccg-form-group-md"><label class="ccg-form-label">Bank Logo</label>'+
                     '<label class="ccg-upload-btn '+(ccg.customLogo?'has-logo':'')+'" id="ccg-upload-label">'+(ccg.customLogo?'✅ Logo':'📁 Upload Logo')+'<input type="file" id="ccg-logo-input" accept=".png,.jpg,.jpeg,.svg,.webp" hidden></label></div>'+
                 (ccg.customLogo?'<div class="ccg-form-group-sm" style="align-self:flex-end"><button class="ccg-btn" id="ccg-remove-logo" style="height:32px;color:#f87171;border-color:rgba(248,113,113,0.3)">✕</button></div>':'')+
@@ -268,6 +303,16 @@ function _ccgBindEvents() {
             ccg.holderName = parsed.holderName;
             var hEl = document.getElementById('ccg-holder');
             if (hEl) hEl.value = parsed.holderName;
+        }
+        if (parsed.bankName) {
+            ccg.bankName = parsed.bankName;
+            var bEl = document.getElementById('ccg-bank');
+            if (bEl) bEl.value = parsed.bankName;
+        }
+        if (parsed.cardNetwork) {
+            ccg.cardNetwork = parsed.cardNetwork;
+            var netEl = document.getElementById('ccg-network');
+            if (netEl) netEl.value = parsed.cardNetwork;
         }
         lu();
         var summary = [parsed.cardNumber, parsed.expiry, parsed.cvv, parsed.holderName].filter(Boolean).join(' · ');

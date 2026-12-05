@@ -9,7 +9,7 @@ function test(name, fn) {
     catch (e) { console.error('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
 }
 
-test('extracts cardNumber, expiry, cvv, holderName from emoji dump and ignores email/phone/billing/zip/price/bank/type', () => {
+test('extracts cardNumber, expiry, cvv, holderName, bankName, cardNetwork from emoji dump and ignores email/phone/billing/zip/price', () => {
     const sample = `
 💳 CC: 4514 2345 2345 2345
 📅 Validity: 11/28
@@ -29,8 +29,8 @@ test('extracts cardNumber, expiry, cvv, holderName from emoji dump and ignores e
     assert.strictEqual(r.expiry, '11/28');
     assert.strictEqual(r.cvv, '765');
     assert.strictEqual(r.holderName, 'NAME SURNAME');
-    assert.strictEqual(r.bankName, undefined);
-    assert.strictEqual(r.cardNetwork, undefined);
+    assert.strictEqual(r.bankName, 'ROYAL BANK OF CANADA');
+    assert.strictEqual(r.cardNetwork, 'visa');
 });
 
 test('handles 4-digit year and pipe-delimited format', () => {

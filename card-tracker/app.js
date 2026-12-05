@@ -1791,7 +1791,7 @@ const _CK = {
             cvv: '123',
             holderName: 'JOHN DOE',
             cardNetwork: 'visa',
-            bankName: 'PREMIUM BANK',
+            bankName: '',
             customLogo: null,
             colorScheme: 'black',
             dateLayout: 'A',
