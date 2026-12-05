@@ -13572,10 +13572,24 @@ tr.row-selected td {
     border-radius: 16px;
     position: relative;
     overflow: hidden;
-    box-shadow: 0 12px 40px rgba(0,0,0,0.5), 0 2px 8px rgba(0,0,0,0.3);
+    box-shadow: 0 12px 36px rgba(0,0,0,0.52), 0 2px 6px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.14), inset 0 -1px 0 rgba(0,0,0,0.35);
     font-family: 'Inter', sans-serif;
     user-select: none;
 }
+
+.ccg-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(120% 90% at 18% 12%, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0) 58%),
+        repeating-linear-gradient(115deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 3px);
+    mix-blend-mode: soft-light;
+    z-index: 1;
+}
+
+.ccg-front, .ccg-back { position: relative; z-index: 2; }
 
 /* Front side */
 .ccg-front {
@@ -13606,11 +13620,39 @@ tr.row-selected td {
     white-space: nowrap;
 }
 
+.ccg-bank-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 28px;
+    max-width: 240px;
+}
+
+.ccg-bank-emblem {
+    width: 26px;
+    height: 26px;
+    flex: 0 0 auto;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.45));
+}
+
+.ccg-bank-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: rgba(255,255,255,0.9);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.45), 0 -0.5px 0 rgba(255,255,255,0.2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .ccg-bank-logo img {
     max-height: 36px;
-    max-width: 120px;
+    max-width: 130px;
     object-fit: contain;
-    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3));
+    opacity: 0.94;
+    filter: contrast(1.04) saturate(0.95) drop-shadow(0 1px 2px rgba(0,0,0,0.4));
 }
 
 .ccg-hologram {
@@ -28508,10 +28550,24 @@ tr.row-selected td {
     border-radius: 16px;
     position: relative;
     overflow: hidden;
-    box-shadow: 0 12px 40px rgba(0,0,0,0.5), 0 2px 8px rgba(0,0,0,0.3);
+    box-shadow: 0 12px 36px rgba(0,0,0,0.52), 0 2px 6px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.14), inset 0 -1px 0 rgba(0,0,0,0.35);
     font-family: 'Inter', sans-serif;
     user-select: none;
 }
+
+.ccg-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(120% 90% at 18% 12%, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0) 58%),
+        repeating-linear-gradient(115deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 3px);
+    mix-blend-mode: soft-light;
+    z-index: 1;
+}
+
+.ccg-front, .ccg-back { position: relative; z-index: 2; }
 
 /* Front side */
 .ccg-front {
@@ -28542,11 +28598,39 @@ tr.row-selected td {
     white-space: nowrap;
 }
 
+.ccg-bank-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 28px;
+    max-width: 240px;
+}
+
+.ccg-bank-emblem {
+    width: 26px;
+    height: 26px;
+    flex: 0 0 auto;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.45));
+}
+
+.ccg-bank-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: rgba(255,255,255,0.9);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.45), 0 -0.5px 0 rgba(255,255,255,0.2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .ccg-bank-logo img {
     max-height: 36px;
-    max-width: 120px;
+    max-width: 130px;
     object-fit: contain;
-    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3));
+    opacity: 0.94;
+    filter: contrast(1.04) saturate(0.95) drop-shadow(0 1px 2px rgba(0,0,0,0.4));
 }
 
 .ccg-hologram {
