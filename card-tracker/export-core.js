@@ -86,6 +86,15 @@
         }).join('\n\n');
     }
 
+    function vaultToTxt(rows, tabs) {
+        const tMap = new Map((tabs || []).map(t => [t.id, t.name || t.id]));
+        return (rows || []).map((r, i) => {
+            const cat = r.catId && tMap.has(r.catId) ? `[${tMap.get(r.catId)}] ` : '';
+            const cols = [r.service || '-', r.login || '-', r.password || '-', r.note || ''].filter(Boolean);
+            return `${i + 1}. ${cat}${cols.join(' | ')}`;
+        }).join('\n');
+    }
+
     function projectToTxt(payload) {
         const sections = [];
         const ws = workspaceToTxt(payload.workspace);
@@ -98,6 +107,8 @@
         if (nt) sections.push(`# NOTES\n\n${nt}`);
         const pr = notesToTxt(payload.promptsTabs);
         if (pr) sections.push(`# PROMPTS\n\n${pr}`);
+        const vl = vaultToTxt(payload.vaultRows, payload.vaultTabs);
+        if (vl) sections.push(`# VAULT\n\n${vl}`);
         const bdb = binDbToTxt(payload.binDbMerchants);
         if (bdb) sections.push(`# BIN DATABASE\n\n${bdb}`);
         return sections.join('\n\n==============================\n\n');
@@ -105,6 +116,6 @@
 
     return {
         plainHtml, stampSlug,
-        minicToTxt, workspaceToTxt, docsToTxt, notesToTxt, binDbToTxt, projectToTxt,
+        minicToTxt, workspaceToTxt, docsToTxt, notesToTxt, binDbToTxt, vaultToTxt, projectToTxt,
     };
 });

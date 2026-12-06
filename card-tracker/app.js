@@ -988,7 +988,7 @@ document.querySelectorAll('.top-bins-mode').forEach(btn => {
 function renderStats() {
     const bar = document.getElementById('stats-bar');
 
-    if (['notes', 'builder', 'analytics', 'checker', 'google-format', 'domain', 'bin-tester', 'all-cards', 'minic-bins', 'global-docs', 'docs', 'generator-view', 'gen-tepco', 'gen-water', 'gen-creditcard', 'gen-bankstatement', 'prompts', 'new-cards', 'bin-db-view'].includes(STATE.currentView)) {
+    if (['notes', 'builder', 'analytics', 'checker', 'google-format', 'domain', 'bin-tester', 'all-cards', 'minic-bins', 'global-docs', 'docs', 'generator-view', 'gen-tepco', 'gen-water', 'gen-creditcard', 'gen-bankstatement', 'prompts', 'vault', 'new-cards', 'bin-db-view'].includes(STATE.currentView)) {
         bar.style.display = 'none';
         return;
     }
@@ -5278,6 +5278,12 @@ function renderContent() {
         return;
     }
 
+    if (STATE.currentView === 'vault') {
+        if (typeof renderVault === 'function') renderVault();
+        footer.style.display = 'none';
+        return;
+    }
+
     if (STATE.currentView === 'bin-db-view') {
         renderBinDatabase();
         footer.style.display = 'none';
@@ -7207,6 +7213,10 @@ function renderPageTitle() {
             flagEl.textContent = '💡';
             titleEl.textContent = 'Prompts';
             break;
+        case 'vault':
+            flagEl.textContent = '🔐';
+            titleEl.textContent = 'Vault';
+            break;
         case 'new-cards':
             flagEl.textContent = '🔍';
             titleEl.textContent = 'Parser';
@@ -7330,6 +7340,7 @@ const HASH_TO_VIEW = {
     'credit-card': 'gen-creditcard',
     'bank-statement': 'gen-bankstatement',
     'prompts': 'prompts',
+    'vault': 'vault',
     'bin-database': 'bin-db-view',
 };
 const VIEW_TO_HASH = Object.fromEntries(

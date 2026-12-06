@@ -113,6 +113,8 @@
                 notesTabs: st.notesTabs || [],
                 notesFolders: readJson('ct_notes_folders_v2', []),
                 promptsTabs: readJson('ct_prompts_tabs', []),
+                vaultTabs: readJson('ct_vault_tabs_v1', []),
+                vaultRows: readJson('ct_vault_rows_v1', []),
                 binDbMerchants: st.binDbMerchants || readJson('ct_bin_db_merchants', []),
                 binDbArchived: st.binDbArchivedBatches || readJson('ct_bin_db_archived', []),
                 countries: st.countries || [],
@@ -168,6 +170,14 @@
             if (!prompts.length) return emptyNotice('Prompts');
             if (format === 'txt') return downloadFile(`prompts-${ts}.txt`, E.notesToTxt(prompts), 'text/plain;charset=utf-8');
             return jsonDl('prompts', { exportedAt: new Date().toISOString(), prompts });
+        }
+
+        if (target === 'vault') {
+            const tabs = readJson('ct_vault_tabs_v1', []);
+            const rows = readJson('ct_vault_rows_v1', []);
+            if (!rows.length) return emptyNotice('Vault');
+            if (format === 'txt') return downloadFile(`vault-${ts}.txt`, E.vaultToTxt(rows, tabs), 'text/plain;charset=utf-8');
+            return jsonDl('vault', { exportedAt: new Date().toISOString(), tabs, rows });
         }
     }
 
@@ -268,6 +278,7 @@
             'notes': { label: 'Current: Active Note', target: 'notes-current', formats: fmts },
             'bin-db-view': { label: 'Current: BIN Database', target: 'bin-db', formats: fmts },
             'prompts': { label: 'Current: Prompts', target: 'prompts', formats: fmts },
+            'vault': { label: 'Current: Vault', target: 'vault', formats: fmts },
         };
         return map[view] || null;
     }
@@ -285,6 +296,7 @@
                 { label: 'Minic (all tabs)', target: 'minic-all', formats: fmts },
                 { label: 'Documents', target: 'documents-all', formats: fmts },
                 { label: 'Notes (all)', target: 'notes-all', formats: fmts },
+                { label: 'Vault', target: 'vault', formats: fmts },
             ],
         });
         return sections;
