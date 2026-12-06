@@ -3,7 +3,7 @@
    Matches Minic / Notes dark minimalist design.
    =========================================== */
 .vl-root {
-    --vl-cols: 36px minmax(170px, 1.35fr) minmax(140px, 1fr) minmax(140px, 1fr) minmax(140px, 1.1fr) 30px;
+    --vl-cols: 26px 32px minmax(160px, 1.3fr) minmax(130px, 1fr) minmax(130px, 1fr) minmax(120px, 1fr) 92px 28px;
     padding: 8px 12px 16px;
     color: var(--text);
     font-size: var(--fs-12);
@@ -271,4 +271,93 @@
     text-align: center;
     color: var(--text-dim);
     font-size: 12px;
+}
+
+.vl-chk {
+    width: 13px;
+    height: 13px;
+    accent-color: var(--accent);
+    cursor: pointer;
+    margin: 0;
+}
+
+.vl-row.is-sel { background: var(--surface-active); }
+.vl-tab.drag-over {
+    border-color: var(--border-focus);
+    background: var(--surface-active);
+    color: var(--text);
+}
+
+.vl-move-sel,
+.vl-cat-sel {
+    height: 24px;
+    padding: 0 5px;
+    border-radius: var(--r-xs);
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 11px;
+    outline: none;
+    cursor: pointer;
+}
+.vl-cat-sel {
+    width: 100%;
+    border-color: transparent;
+    background: transparent;
+    font-size: 10.5px;
+}
+.vl-row:hover .vl-cat-sel,
+.vl-cat-sel:focus {
+    border-color: var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+}
+.vl-move-sel {
+    height: 26px;
+    border-color: var(--border-hover);
+    color: var(--text);
+}
+
+.vl-bulk-panel {
+    margin-bottom: 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.vl-bulk-ta {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 92px;
+    resize: vertical;
+    padding: 7px 9px;
+    border-radius: var(--r-sm);
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.45;
+    outline: none;
+}
+.vl-bulk-ta:focus { border-color: var(--border-focus); }
+.vl-bulk-ta::placeholder { color: var(--text-dim); }
+.vl-bulk-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.vl-bulk-hint {
+    font-size: 11px;
+    color: var(--text-dim);
+}
+.vl-bulk-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
 }

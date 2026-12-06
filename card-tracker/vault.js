@@ -11,6 +11,9 @@
     let _activeTab = 'all';
     let _query = '';
     let _addingTab = false;
+    let _bulkOpen = false;
+    let _bulkDraft = '';
+    let _selected = new Set();
     let _editing = null; // { id, field }
     let _rendering = false;
 
@@ -29,11 +32,19 @@
 
     function getTabs() {
         const saved = readJson(TABS_KEY, null);
-        if (Array.isArray(saved) && saved.length) return saved;
+        if (Array.isArray(saved) && saved.length) {
+            if (!saved.some(t => t.id === 'others') && saved.every(t => ['proxy', 'sms', 'services'].includes(t.id))) {
+                const next = [...saved, { id: 'others', name: 'Others' }];
+                writeJson(TABS_KEY, next);
+                return next;
+            }
+            return saved;
+        }
         const def = window.VaultCore ? window.VaultCore.DEFAULT_TABS.slice() : [
             { id: 'proxy', name: 'Proxy' },
             { id: 'sms', name: 'SMS' },
             { id: 'services', name: 'Services' },
+            { id: 'others', name: 'Others' },
         ];
         writeJson(TABS_KEY, def);
         return def;
@@ -64,14 +75,16 @@
 
     function fallbackCatId(tabs) {
         if (_activeTab !== 'all' && tabs.some(t => t.id === _activeTab)) return _activeTab;
-        return tabs[0] ? tabs[0].id : 'services';
+        const others = tabs.find(t => t.id === 'others');
+        if (others) return others.id;
+        return tabs[0] ? tabs[0].id : 'others';
     }
 
     function addEmptyRow() {
         const tabs = getTabs();
         const rows = getRows();
         const id = window.VaultCore ? window.VaultCore.uid('vr') : ('vr_' + Date.now());
-        const row = {
+        rows.push({
             id,
             catId: fallbackCatId(tabs),
             service: '',
@@ -79,8 +92,7 @@
             password: '',
             note: '',
             updatedAt: Date.now(),
-        };
-        rows.push(row);
+        });
         saveRows(rows);
         _editing = null;
         renderVault();
@@ -89,7 +101,7 @@
     }
 
     function insertParsedItems(items, targetRowId) {
-        if (!items || !items.length) return false;
+        if (!items || !items.length) return 0;
         const tabs = getTabs();
         const rows = getRows();
         const catId = fallbackCatId(tabs);
@@ -109,13 +121,14 @@
                 saveRows(rows);
                 _editing = null;
                 renderVault();
-                return true;
+                return 1;
             }
         }
 
+        const baseUid = window.VaultCore ? window.VaultCore.uid('vr') : ('vr_' + Date.now());
         items.forEach((it, i) => {
             rows.push({
-                id: (window.VaultCore ? window.VaultCore.uid('vr') : 'vr_' + Date.now()) + '_' + i,
+                id: baseUid + '_' + i,
                 catId,
                 service: it.service || '',
                 login: it.login || '',
@@ -127,7 +140,19 @@
         saveRows(rows);
         _editing = null;
         renderVault();
-        return true;
+        return items.length;
+    }
+
+    function moveRowsToTab(rowIds, targetCatId) {
+        if (!rowIds || !rowIds.length || !targetCatId) return;
+        const rows = getRows();
+        const next = window.VaultCore
+            ? window.VaultCore.moveVaultRows(rows, rowIds, targetCatId)
+            : rows.map(r => (rowIds.includes(r.id) ? { ...r, catId: targetCatId, updatedAt: Date.now() } : r));
+        saveRows(next);
+        rowIds.forEach(id => _selected.delete(id));
+        _editing = null;
+        renderVault();
     }
 
     function showCopiedBadge(cellEl) {
@@ -157,12 +182,15 @@
 
     function renderVault() {
         const area = document.getElementById('content-area');
-        if (!area) return;
+        if (!area || _rendering) return;
         const bar = document.getElementById('stats-bar');
         if (bar) { bar.style.display = 'none'; bar.innerHTML = ''; }
 
         const tabs = getTabs();
         const allRows = getRows();
+        const allIds = new Set(allRows.map(r => r.id));
+        _selected.forEach(id => { if (!allIds.has(id)) _selected.delete(id); });
+
         const rows = window.VaultCore
             ? window.VaultCore.filterVaultRows(allRows, { catId: _activeTab, query: _query })
             : allRows;
@@ -173,7 +201,7 @@
         let tabsHtml = `<button type="button" class="vl-tab${_activeTab === 'all' ? ' on' : ''}" data-vl-tab="all">All <span class="vl-tab-cnt">${counts.all}</span></button>`;
         tabs.forEach(t => {
             const cnt = counts[t.id] || 0;
-            tabsHtml += `<button type="button" class="vl-tab${_activeTab === t.id ? ' on' : ''}" data-vl-tab="${esc(t.id)}">` +
+            tabsHtml += `<button type="button" class="vl-tab${_activeTab === t.id ? ' on' : ''}" data-vl-tab="${esc(t.id)}" data-vl-drop-tab="${esc(t.id)}">` +
                 `<span>${esc(t.name)}</span>` +
                 `<span class="vl-tab-cnt">${cnt}</span>` +
                 (tabs.length > 1 ? `<span class="vl-tab-x" data-vl-del-tab="${esc(t.id)}" title="Remove tab">×</span>` : '') +
@@ -185,13 +213,42 @@
             tabsHtml += `<button type="button" class="vl-tab" id="vl-add-tab-btn" title="New category tab">+</button>`;
         }
 
+        const selCount = _selected.size;
+        let moveSelectHtml = '';
+        if (selCount > 0) {
+            let opts = `<option value="">Move ${selCount} to...</option>`;
+            tabs.forEach(t => { opts += `<option value="${esc(t.id)}">${esc(t.name)}</option>`; });
+            moveSelectHtml = `<select class="vl-move-sel" id="vl-bulk-move">${opts}</select>`;
+        }
+
+        const bulkHtml = _bulkOpen ? (
+            `<div class="vl-bulk-panel">` +
+                `<textarea class="vl-bulk-ta" id="vl-bulk-ta" placeholder="Paste 100–200+ accounts in any format (site | login | pass, login:pass, host:port:user:pass, or labeled blocks url:/login:/pass:)...">${esc(_bulkDraft)}</textarea>` +
+                `<div class="vl-bulk-foot">` +
+                    `<span class="vl-bulk-hint">Target tab: <b>${esc(_activeTab === 'all' ? (tabs.find(t => t.id === fallbackCatId(tabs))?.name || 'Others') : (tabs.find(t => t.id === _activeTab)?.name || _activeTab))}</b></span>` +
+                    `<div class="vl-bulk-actions">` +
+                        `<button type="button" class="btn btn--ghost btn--sm" id="vl-bulk-close">Close</button>` +
+                        `<button type="button" class="btn btn--primary btn--sm" id="vl-bulk-parse">Parse &amp; Add</button>` +
+                    `</div>` +
+                `</div>` +
+            `</div>`
+        ) : '';
+
+        const allVisSelected = rows.length > 0 && rows.every(r => _selected.has(r.id));
+
         let bodyHtml = '';
         if (!rows.length) {
-            bodyHtml = `<div class="vl-empty">No entries yet. Click <b>+ Add row</b> or press <b>Ctrl+V</b> (<code>site | login | pass</code> or <code>login:pass</code>).</div>`;
+            bodyHtml = `<div class="vl-empty">No entries yet. Click <b>+ Add row</b>, <b>+ Bulk</b>, or press <b>Ctrl+V</b>.</div>`;
         } else {
             rows.forEach((r, idx) => {
                 const url = window.VaultCore ? window.VaultCore.normalizeUrl(r.service) : null;
-                bodyHtml += `<div class="vl-row" data-id="${esc(r.id)}">` +
+                const isSel = _selected.has(r.id);
+                let catOpts = '';
+                tabs.forEach(t => {
+                    catOpts += `<option value="${esc(t.id)}"${r.catId === t.id ? ' selected' : ''}>${esc(t.name)}</option>`;
+                });
+                bodyHtml += `<div class="vl-row${isSel ? ' is-sel' : ''}" data-id="${esc(r.id)}" draggable="true">` +
+                    `<div class="vl-td" style="justify-content:center;padding:0"><input type="checkbox" class="vl-chk vl-row-chk" data-vl-chk="${esc(r.id)}"${isSel ? ' checked' : ''}></div>` +
                     `<div class="vl-td vl-idx">${idx + 1}</div>` +
                     `<div class="vl-td"><div class="vl-svc-wrap">` +
                         `<input type="text" class="vl-inline-input vl-svc-input" data-inline-field="service" value="${esc(r.service)}" placeholder="service or domain.com">` +
@@ -200,12 +257,12 @@
                     renderCredCell(r, 'login', 'login') +
                     renderCredCell(r, 'password', 'password') +
                     `<div class="vl-td"><input type="text" class="vl-inline-input" data-inline-field="note" value="${esc(r.note)}" placeholder="note"></div>` +
+                    `<div class="vl-td" style="padding:0 4px"><select class="vl-cat-sel" data-vl-move-row="${esc(r.id)}" title="Move to tab">${catOpts}</select></div>` +
                     `<div class="vl-td"><button type="button" class="vl-del-btn" data-vl-del-row="${esc(r.id)}" title="Delete row">×</button></div>` +
                     `</div>`;
             });
         }
 
-        if (_rendering) return;
         _rendering = true;
         try {
             area.innerHTML =
@@ -213,17 +270,22 @@
                     `<div class="vl-top">` +
                         `<div class="vl-tabs">${tabsHtml}</div>` +
                         `<div class="vl-controls">` +
+                            moveSelectHtml +
                             `<input type="search" class="vl-search" id="vl-search" placeholder="Search: service, login..." value="${esc(_query)}">` +
+                            `<button type="button" class="btn btn--ghost btn--sm" id="vl-bulk-btn">+ Bulk</button>` +
                             `<button type="button" class="btn btn--primary btn--sm" id="vl-add-row">+ Add row</button>` +
                         `</div>` +
                     `</div>` +
+                    bulkHtml +
                     `<div class="vl-table-wrap"><div class="vl-table">` +
                         `<div class="vl-head-row">` +
+                            `<div class="vl-th" style="justify-content:center;padding:0"><input type="checkbox" class="vl-chk" id="vl-chk-all"${allVisSelected ? ' checked' : ''} title="Select visible"></div>` +
                             `<div class="vl-th vl-idx">#</div>` +
                             `<div class="vl-th">SERVICE / URL</div>` +
                             `<div class="vl-th">LOGIN</div>` +
                             `<div class="vl-th">PASSWORD</div>` +
                             `<div class="vl-th">NOTE</div>` +
+                            `<div class="vl-th">TAB</div>` +
                             `<div class="vl-th"></div>` +
                         `</div>` +
                         `<div id="vl-tbody">${bodyHtml}</div>` +
@@ -233,10 +295,10 @@
             _rendering = false;
         }
 
-        bindVaultEvents(area);
+        bindVaultEvents(area, rows);
     }
 
-    function bindVaultEvents(area) {
+    function bindVaultEvents(area, visibleRows) {
         area.querySelectorAll('[data-vl-tab]').forEach(btn => {
             btn.addEventListener('click', e => {
                 if (e.target && e.target.hasAttribute('data-vl-del-tab')) return;
@@ -246,12 +308,33 @@
             });
         });
 
+        // Drag & drop target on category tabs (except "all")
+        area.querySelectorAll('[data-vl-drop-tab]').forEach(tabBtn => {
+            tabBtn.addEventListener('dragover', e => {
+                e.preventDefault();
+                tabBtn.classList.add('drag-over');
+            });
+            tabBtn.addEventListener('dragleave', () => tabBtn.classList.remove('drag-over'));
+            tabBtn.addEventListener('drop', e => {
+                e.preventDefault();
+                tabBtn.classList.remove('drag-over');
+                const targetTab = tabBtn.dataset.vlDropTab;
+                const draggedId = e.dataTransfer && e.dataTransfer.getData('text/vault-row-id');
+                if (!draggedId || !targetTab) return;
+                const ids = _selected.has(draggedId) ? Array.from(_selected) : [draggedId];
+                moveRowsToTab(ids, targetTab);
+            });
+        });
+
         area.querySelectorAll('[data-vl-del-tab]').forEach(x => {
             x.addEventListener('click', e => {
                 e.stopPropagation();
                 const id = x.dataset.vlDelTab;
-                const next = getTabs().filter(t => t.id !== id);
-                saveTabs(next);
+                const nextTabs = getTabs().filter(t => t.id !== id);
+                saveTabs(nextTabs);
+                const dest = fallbackCatId(nextTabs);
+                const rows = getRows().map(r => (r.catId === id ? { ...r, catId: dest } : r));
+                saveRows(rows);
                 if (_activeTab === id) _activeTab = 'all';
                 renderVault();
             });
@@ -271,7 +354,7 @@
         if (newTabInput) {
             let tabDone = false;
             const commitTab = (cancel) => {
-                if (tabDone) return;
+                if (tabDone || _rendering) return;
                 tabDone = true;
                 const name = cancel ? '' : newTabInput.value.trim();
                 _addingTab = false;
@@ -303,6 +386,76 @@
 
         const addRowBtn = document.getElementById('vl-add-row');
         if (addRowBtn) addRowBtn.addEventListener('click', addEmptyRow);
+
+        // Bulk panel controls
+        const bulkBtn = document.getElementById('vl-bulk-btn');
+        if (bulkBtn) {
+            bulkBtn.addEventListener('click', () => {
+                _bulkOpen = !_bulkOpen;
+                renderVault();
+                if (_bulkOpen) {
+                    const ta = document.getElementById('vl-bulk-ta');
+                    if (ta) ta.focus();
+                }
+            });
+        }
+
+        const bulkTa = document.getElementById('vl-bulk-ta');
+        if (bulkTa) bulkTa.addEventListener('input', () => { _bulkDraft = bulkTa.value; });
+
+        const bulkClose = document.getElementById('vl-bulk-close');
+        if (bulkClose) bulkClose.addEventListener('click', () => { _bulkOpen = false; renderVault(); });
+
+        const bulkParse = document.getElementById('vl-bulk-parse');
+        if (bulkParse) {
+            bulkParse.addEventListener('click', () => {
+                const raw = (document.getElementById('vl-bulk-ta') || {}).value || '';
+                const items = window.VaultCore ? window.VaultCore.parseVaultPaste(raw) : [];
+                if (!items.length) {
+                    if (typeof toast === 'function') toast('Nothing to parse', 'warning');
+                    return;
+                }
+                _bulkOpen = false;
+                _bulkDraft = '';
+                const added = insertParsedItems(items, null);
+                if (typeof toast === 'function') toast('Added ' + added + ' rows', 'success');
+            });
+        }
+
+        // Checkboxes & bulk move
+        const chkAll = document.getElementById('vl-chk-all');
+        if (chkAll) {
+            chkAll.addEventListener('change', () => {
+                if (chkAll.checked) visibleRows.forEach(r => _selected.add(r.id));
+                else visibleRows.forEach(r => _selected.delete(r.id));
+                renderVault();
+            });
+        }
+
+        area.querySelectorAll('[data-vl-chk]').forEach(chk => {
+            chk.addEventListener('change', () => {
+                const id = chk.dataset.vlChk;
+                if (chk.checked) _selected.add(id);
+                else _selected.delete(id);
+                renderVault();
+            });
+        });
+
+        const bulkMoveSel = document.getElementById('vl-bulk-move');
+        if (bulkMoveSel) {
+            bulkMoveSel.addEventListener('change', () => {
+                const target = bulkMoveSel.value;
+                if (target) moveRowsToTab(Array.from(_selected), target);
+            });
+        }
+
+        // Per-row category move dropdown
+        area.querySelectorAll('[data-vl-move-row]').forEach(sel => {
+            sel.addEventListener('change', () => {
+                const id = sel.dataset.vlMoveRow;
+                if (sel.value) moveRowsToTab([id], sel.value);
+            });
+        });
 
         // Inline service & note inputs
         area.querySelectorAll('[data-inline-field]').forEach(inp => {
@@ -402,13 +555,25 @@
             btn.addEventListener('click', e => {
                 e.stopPropagation();
                 const id = btn.dataset.vlDelRow;
+                _selected.delete(id);
                 saveRows(getRows().filter(r => r.id !== id));
                 renderVault();
             });
         });
 
-        // Smart paste inside any row
+        // Drag start + smart paste inside any row
         area.querySelectorAll('.vl-row').forEach(rowEl => {
+            rowEl.addEventListener('dragstart', e => {
+                const tag = (e.target && e.target.tagName || '').toLowerCase();
+                if (tag === 'input' || tag === 'select' || tag === 'button' || tag === 'a') {
+                    e.preventDefault();
+                    return;
+                }
+                if (e.dataTransfer) {
+                    e.dataTransfer.setData('text/vault-row-id', rowEl.dataset.id);
+                    e.dataTransfer.effectAllowed = 'move';
+                }
+            });
             rowEl.addEventListener('paste', e => {
                 const txt = e.clipboardData && e.clipboardData.getData('text/plain');
                 if (!txt || !window.VaultCore) return;
@@ -428,7 +593,7 @@
         document.addEventListener('paste', e => {
             if (typeof STATE === 'undefined' || STATE.currentView !== 'vault') return;
             const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
-            if (tag === 'input' || tag === 'textarea') return;
+            if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
             const txt = e.clipboardData && e.clipboardData.getData('text/plain');
             if (!txt || !window.VaultCore) return;
             const items = window.VaultCore.parseVaultPaste(txt);
