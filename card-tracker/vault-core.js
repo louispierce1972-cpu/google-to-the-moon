@@ -218,6 +218,21 @@
         });
     }
 
+    function selectRange(visibleIds, anchorId, targetId, existing) {
+        const ids = visibleIds || [];
+        const out = new Set(existing || []);
+        const a = ids.indexOf(anchorId);
+        const b = ids.indexOf(targetId);
+        if (a === -1 || b === -1) {
+            if (targetId) out.add(targetId);
+            return Array.from(out);
+        }
+        const start = Math.min(a, b);
+        const end = Math.max(a, b);
+        for (let i = start; i <= end; i++) out.add(ids[i]);
+        return Array.from(out);
+    }
+
     return {
         DEFAULT_TABS,
         uid,
@@ -226,5 +241,6 @@
         parseVaultPaste,
         filterVaultRows,
         moveVaultRows,
+        selectRange,
     };
 });

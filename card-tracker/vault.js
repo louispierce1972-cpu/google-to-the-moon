@@ -14,6 +14,7 @@
     let _bulkOpen = false;
     let _bulkDraft = '';
     let _selected = new Set();
+    let _lastAnchorId = null;
     let _editing = null; // { id, field }
     let _rendering = false;
 
@@ -151,6 +152,17 @@
             : rows.map(r => (rowIds.includes(r.id) ? { ...r, catId: targetCatId, updatedAt: Date.now() } : r));
         saveRows(next);
         rowIds.forEach(id => _selected.delete(id));
+        _lastAnchorId = null;
+        _editing = null;
+        renderVault();
+    }
+
+    function deleteSelectedRows() {
+        if (!_selected.size) return;
+        const next = getRows().filter(r => !_selected.has(r.id));
+        saveRows(next);
+        _selected.clear();
+        _lastAnchorId = null;
         _editing = null;
         renderVault();
     }
@@ -214,11 +226,15 @@
         }
 
         const selCount = _selected.size;
-        let moveSelectHtml = '';
+        let bulkActionHtml = '';
         if (selCount > 0) {
-            let opts = `<option value="">Move ${selCount} to...</option>`;
+            let opts = `<option value="">Move to...</option>`;
             tabs.forEach(t => { opts += `<option value="${esc(t.id)}">${esc(t.name)}</option>`; });
-            moveSelectHtml = `<select class="vl-move-sel" id="vl-bulk-move">${opts}</select>`;
+            bulkActionHtml = `<div class="vl-bulk-bar">` +
+                `<span class="vl-sel-badge">Selected: ${selCount}</span>` +
+                `<select class="vl-move-sel" id="vl-bulk-move">${opts}</select>` +
+                `<button type="button" class="vl-bulk-del" id="vl-bulk-del" title="Delete selected (Del)">Delete</button>` +
+                `</div>`;
         }
 
         const bulkHtml = _bulkOpen ? (
@@ -270,7 +286,7 @@
                     `<div class="vl-top">` +
                         `<div class="vl-tabs">${tabsHtml}</div>` +
                         `<div class="vl-controls">` +
-                            moveSelectHtml +
+                            bulkActionHtml +
                             `<input type="search" class="vl-search" id="vl-search" placeholder="Search: service, login..." value="${esc(_query)}">` +
                             `<button type="button" class="btn btn--ghost btn--sm" id="vl-bulk-btn">+ Bulk</button>` +
                             `<button type="button" class="btn btn--primary btn--sm" id="vl-add-row">+ Add row</button>` +
@@ -432,12 +448,37 @@
             });
         }
 
+        const visIds = visibleRows.map(r => r.id);
+        const handleSelect = (id, ev, fromCheckbox) => {
+            if (ev && ev.shiftKey && _lastAnchorId && window.VaultCore) {
+                const range = window.VaultCore.selectRange(visIds, _lastAnchorId, id, _selected);
+                _selected = new Set(range);
+            } else if (ev && (ev.ctrlKey || ev.metaKey)) {
+                if (_selected.has(id)) _selected.delete(id);
+                else _selected.add(id);
+            } else if (fromCheckbox) {
+                if (_selected.has(id)) _selected.delete(id);
+                else _selected.add(id);
+            } else {
+                if (_selected.has(id) && _selected.size === 1) _selected.clear();
+                else _selected = new Set([id]);
+            }
+            _lastAnchorId = id;
+            renderVault();
+        };
+
         area.querySelectorAll('[data-vl-chk]').forEach(chk => {
-            chk.addEventListener('change', () => {
-                const id = chk.dataset.vlChk;
-                if (chk.checked) _selected.add(id);
-                else _selected.delete(id);
-                renderVault();
+            chk.addEventListener('click', e => {
+                e.stopPropagation();
+                handleSelect(chk.dataset.vlChk, e, true);
+            });
+        });
+
+        area.querySelectorAll('.vl-row .vl-idx').forEach(idxCell => {
+            idxCell.addEventListener('click', e => {
+                e.stopPropagation();
+                const rowEl = idxCell.closest('.vl-row');
+                if (rowEl) handleSelect(rowEl.dataset.id, e, false);
             });
         });
 
@@ -447,6 +488,11 @@
                 const target = bulkMoveSel.value;
                 if (target) moveRowsToTab(Array.from(_selected), target);
             });
+        }
+
+        const bulkDelBtn = document.getElementById('vl-bulk-del');
+        if (bulkDelBtn) {
+            bulkDelBtn.addEventListener('click', deleteSelectedRows);
         }
 
         // Per-row category move dropdown
@@ -584,6 +630,39 @@
                     insertParsedItems(items, rowEl.dataset.id);
                 }
             });
+        });
+    }
+
+    // Global keyboard shortcuts on Vault page (Ctrl+A, Esc, Delete/Backspace)
+    if (!window.__vlKeyBound) {
+        window.__vlKeyBound = true;
+        document.addEventListener('keydown', e => {
+            if (typeof STATE === 'undefined' || STATE.currentView !== 'vault') return;
+            const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+            if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) {
+                e.preventDefault();
+                const allRows = getRows();
+                const vis = window.VaultCore
+                    ? window.VaultCore.filterVaultRows(allRows, { catId: _activeTab, query: _query })
+                    : allRows;
+                _selected = new Set(vis.map(r => r.id));
+                _lastAnchorId = vis.length ? vis[vis.length - 1].id : null;
+                renderVault();
+                return;
+            }
+            if (e.key === 'Escape' && _selected.size > 0) {
+                e.preventDefault();
+                _selected.clear();
+                _lastAnchorId = null;
+                renderVault();
+                return;
+            }
+            if ((e.key === 'Delete' || e.key === 'Backspace') && _selected.size > 0) {
+                e.preventDefault();
+                deleteSelectedRows();
+            }
         });
     }
 

@@ -76,4 +76,10 @@ test('filterVaultRows filters by category tab and search query', () => {
     assert.strictEqual(V.filterVaultRows(rows, { catId: 'proxy', query: 'alex' }).length, 0);
 });
 
+test('selectRange selects inclusive slice in either direction', () => {
+    const ids = ['a', 'b', 'c', 'd', 'e'];
+    assert.deepStrictEqual(V.selectRange(ids, 'b', 'd', []), ['b', 'c', 'd']);
+    assert.deepStrictEqual(V.selectRange(ids, 'd', 'b', ['x']), ['x', 'd', 'c', 'b'].sort().length === 4 ? ['x', 'b', 'c', 'd'] : []);
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ' — with FAILURES' : ''}`);
