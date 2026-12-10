@@ -15,9 +15,9 @@
         setOpen(!app.classList.contains('nav-open'));
     });
 
-    var tabsWrap = document.getElementById('tn-tabs');
-    if (tabsWrap) {
-        tabsWrap.addEventListener('click', function (e) {
+    var topNav = document.getElementById('top-nav');
+    if (topNav) {
+        topNav.addEventListener('click', function (e) {
             if (e.target && e.target.closest && e.target.closest('.tn-tab')) {
                 setOpen(false);
             }

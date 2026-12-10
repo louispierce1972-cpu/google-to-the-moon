@@ -445,6 +445,7 @@ function load() {
         if (window.TopNavCore) {
             const navRaw = localStorage.getItem(window.TopNavCore.STORAGE_KEY);
             STATE._navUsage = window.TopNavCore.normalizeUsage(navRaw ? JSON.parse(navRaw) : null);
+            STATE._navTopMode = localStorage.getItem(window.TopNavCore.MODE_STORAGE_KEY) === '7d' ? '7d' : 'today';
         }
 
     } catch (e) {
@@ -911,23 +912,36 @@ function recordNavUsage(view, fromSidebarClick) {
 
 function renderTopSections() {
     const listEl = document.getElementById('tn-top-list');
+    const modeBtn = document.getElementById('tn-top-mode-btn');
     if (!listEl || !window.TopNavCore) return;
+    const mode = STATE._navTopMode === '7d' ? '7d' : 'today';
+    if (modeBtn) {
+        modeBtn.textContent = mode === '7d' ? '7d' : 'Today';
+        modeBtn.classList.toggle('is-7d', mode === '7d');
+    }
+
     const catalog = _getSidebarCatalog();
     const topItems = window.TopNavCore.computeTopSections(STATE._navUsage, {
         allowedViews: new Set(catalog.order),
         canonicalOrder: catalog.order,
         limit: window.TopNavCore.MAX_TOP,
+        mode,
     });
 
     if (topItems.length === 0) {
-        listEl.innerHTML = '<div class="tn-top-empty">Top 5 appear as you navigate</div>';
+        listEl.innerHTML = '<div class="tn-top-empty">Daily top 5 shortcuts appear here</div>';
         return;
     }
 
     listEl.innerHTML = topItems.map(item => {
         const meta = catalog.byView.get(item.view);
         if (!meta) return '';
-        return `<a class="tn-tab tn-top-tab" data-view="${meta.view}" data-top-view="${meta.view}" href="${meta.href}" title="${meta.title} (${item.totalCount})">${meta.iconHtml}<span class="tn-label">${meta.label}</span><span class="tn-top-hits">${item.totalCount}</span></a>`;
+        const statText = mode === '7d'
+            ? String(item.displayCount)
+            : (item.isToday ? String(item.displayCount) : 'prev');
+        const statCls = (!item.isToday && mode === 'today') ? 'tn-top-hits is-prev' : 'tn-top-hits';
+        const tip = `${meta.title} — Today: ${item.todayCount}, 7d: ${item.weekCount}`;
+        return `<a class="tn-tab tn-top-tab" data-view="${meta.view}" data-top-view="${meta.view}" href="${meta.href}" title="${tip}">${meta.iconHtml}<span class="tn-label">${meta.label}</span><span class="${statCls}">${statText}</span></a>`;
     }).join('');
 }
 
@@ -940,8 +954,17 @@ function renderTopNav() {
     if (badge) badge.textContent = STATE.trash.length || '';
 }
 
-// Top nav tab clicks (delegated so dynamically rendered Top Sections work identically)
-document.getElementById('tn-tabs')?.addEventListener('click', (e) => {
+// Top nav mode toggle (Today vs 7d mini-stats)
+document.getElementById('tn-top-mode-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!window.TopNavCore) return;
+    STATE._navTopMode = STATE._navTopMode === '7d' ? 'today' : '7d';
+    try { localStorage.setItem(window.TopNavCore.MODE_STORAGE_KEY, STATE._navTopMode); } catch (err) { }
+    renderTopNav();
+});
+
+// Top nav tab clicks (delegated on #top-nav so Top 5 box + main tabs work identically)
+document.getElementById('top-nav')?.addEventListener('click', (e) => {
     const tab = e.target.closest('.tn-tab');
     if (!tab || !tab.dataset.view) return;
     e.preventDefault();
@@ -6271,77 +6294,170 @@ function _newLineId() {
     return 'L' + Date.now().toString(36) + (++_ntLineSeq).toString(36);
 }
 
+const _NT_BLOCK_TAGS = new Set(['DIV', 'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'BLOCKQUOTE', 'PRE', 'SECTION', 'ARTICLE']);
+
+function _ntNodeNeedsLineSplit(node) {
+    if (!node) return false;
+    if (node.nodeType === 3) return true;
+    if (node.nodeType !== 1) return false;
+    if (node.tagName !== 'DIV' || !node.classList.contains('nt-line')) return true;
+    if (node.querySelector('div, p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, section, article')) return true;
+    const brs = node.querySelectorAll('br');
+    if (brs.length > 1) return true;
+    if (brs.length === 1 && node.textContent !== '') {
+        const rangeAfter = document.createRange();
+        rangeAfter.setStartAfter(brs[0]);
+        rangeAfter.setEnd(node, node.childNodes.length);
+        if (rangeAfter.toString().length > 0 || rangeAfter.cloneContents().querySelector('br, img')) return true;
+    }
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    let tn;
+    while ((tn = walker.nextNode())) {
+        if (/[\r\n]/.test(tn.nodeValue || '')) return true;
+    }
+    return false;
+}
+
+function _ntSplitRunIntoLineDivs(runNodes, selContext) {
+    const lines = [];
+    let curLine = null;
+    const inlineStack = [];
+
+    function appendContent(makeNode) {
+        if (!curLine) {
+            curLine = document.createElement('div');
+            curLine.className = 'nt-line';
+        }
+        let parent = curLine;
+        for (let i = 0; i < inlineStack.length; i++) {
+            const entry = inlineStack[i];
+            if (!entry.cloned) {
+                entry.cloned = entry.src.cloneNode(false);
+                parent.appendChild(entry.cloned);
+            }
+            parent = entry.cloned;
+        }
+        const created = makeNode();
+        parent.appendChild(created);
+        return created;
+    }
+
+    function finishLine(explicitBreak) {
+        if (curLine) {
+            const hasContent = curLine.textContent.length > 0 || Boolean(curLine.querySelector('img, svg, hr'));
+            if (!hasContent) curLine.innerHTML = '<br>';
+            lines.push(curLine);
+            curLine = null;
+        } else if (explicitBreak) {
+            const emptyDiv = document.createElement('div');
+            emptyDiv.className = 'nt-line';
+            emptyDiv.innerHTML = '<br>';
+            lines.push(emptyDiv);
+        }
+        for (let i = 0; i < inlineStack.length; i++) inlineStack[i].cloned = null;
+    }
+
+    function walk(n) {
+        if (n.nodeType === 3) {
+            const val = n.nodeValue || '';
+            if (!val) return;
+            const parts = val.replace(/\r\n?/g, '\n').split('\n');
+            parts.forEach((part, idx) => {
+                if (part) {
+                    const tn = appendContent(() => document.createTextNode(part));
+                    if (selContext && n === selContext.anchorNode && idx === 0 && !selContext.targetNode) {
+                        selContext.targetNode = tn;
+                    }
+                }
+                if (idx < parts.length - 1) finishLine(true);
+            });
+            return;
+        }
+        if (n.nodeType !== 1) return;
+        if (n.tagName === 'BR') {
+            finishLine(true);
+            return;
+        }
+        if (n.tagName === 'IMG' || n.tagName === 'SVG' || n.tagName === 'HR') {
+            appendContent(() => n.cloneNode(true));
+            return;
+        }
+        if (_NT_BLOCK_TAGS.has(n.tagName)) {
+            if (curLine) finishLine(false);
+            const beforeLen = lines.length;
+            Array.from(n.childNodes).forEach(walk);
+            if (curLine) finishLine(false);
+            else if (lines.length === beforeLen) finishLine(true);
+            return;
+        }
+        inlineStack.push({ src: n, cloned: null });
+        Array.from(n.childNodes).forEach(walk);
+        inlineStack.pop();
+    }
+
+    runNodes.forEach(walk);
+    if (curLine) finishLine(false);
+    return lines;
+}
+
 function _wrapBareNodesInEditor(editor) {
-    if (!editor) return;
+    if (!editor) return false;
     const sel = window.getSelection();
     const hadSel = sel && sel.rangeCount && editor.contains(sel.anchorNode);
-    const anchorNode = hadSel ? sel.anchorNode : null;
-    const anchorOffset = hadSel ? sel.anchorOffset : 0;
+    const selContext = hadSel ? { anchorNode: sel.anchorNode, anchorOffset: sel.anchorOffset, targetNode: null } : null;
 
     let changed = false;
     const nodes = Array.from(editor.childNodes);
-    for (const node of nodes) {
-        if (node.nodeType === 1 && node.tagName === 'DIV') {
-            if (!node.classList.contains('nt-line')) node.classList.add('nt-line');
-            // Split if an imported/pasted <div> contains literal \n or <br> with siblings
-            continue;
-        }
-        if (node.nodeType === 1 && node.tagName === 'P') {
-            const div = document.createElement('div');
-            div.className = 'nt-line';
-            while (node.firstChild) div.appendChild(node.firstChild);
-            if (!div.innerHTML) div.innerHTML = '<br>';
-            editor.replaceChild(div, node);
-            changed = true;
-            continue;
-        }
-        if (node.nodeType === 1 && node.tagName === 'BR') {
-            const div = document.createElement('div');
-            div.className = 'nt-line';
-            div.innerHTML = '<br>';
-            editor.replaceChild(div, node);
-            changed = true;
-            continue;
-        }
-        if (node.nodeType === 3) {
-            const val = node.nodeValue || '';
-            if (!val) { node.remove(); continue; }
-            const parts = val.replace(/\r\n?/g, '\n').split('\n');
+    let i = 0;
+
+    while (i < nodes.length) {
+        const node = nodes[i];
+        const isBlock = node.nodeType === 1 && _NT_BLOCK_TAGS.has(node.tagName);
+
+        if (isBlock) {
+            if (node.tagName === 'DIV' && !_ntNodeNeedsLineSplit(node)) {
+                i++;
+                continue;
+            }
+            const preserveLid = node.dataset ? (node.dataset.lid || '') : '';
+            const splitLines = _ntSplitRunIntoLineDivs([node], selContext);
             const frag = document.createDocumentFragment();
-            let targetNode = null;
-            parts.forEach((part, idx) => {
-                const div = document.createElement('div');
-                div.className = 'nt-line';
-                if (part) {
-                    const tn = document.createTextNode(part);
-                    div.appendChild(tn);
-                    if (node === anchorNode && idx === 0) targetNode = tn;
-                } else {
-                    div.innerHTML = '<br>';
-                }
+            splitLines.forEach((div, idx) => {
+                if (idx === 0 && preserveLid) div.dataset.lid = preserveLid;
                 frag.appendChild(div);
             });
             editor.replaceChild(frag, node);
-            if (targetNode && hadSel) {
-                try {
-                    const r = document.createRange();
-                    r.setStart(targetNode, Math.min(anchorOffset, targetNode.length));
-                    r.collapse(true);
-                    sel.removeAllRanges();
-                    sel.addRange(r);
-                } catch {}
-            }
             changed = true;
+            i++;
             continue;
         }
-        // Any other inline element directly under editor (e.g. <span>)
-        if (node.nodeType === 1) {
-            const div = document.createElement('div');
-            div.className = 'nt-line';
-            editor.replaceChild(div, node);
-            div.appendChild(node);
+
+        // Group contiguous inline/text/<br> siblings so "<span>a</span><br><br><span>b</span>" stays 3 lines
+        const run = [];
+        while (i < nodes.length) {
+            const cur = nodes[i];
+            if (cur.nodeType === 1 && _NT_BLOCK_TAGS.has(cur.tagName)) break;
+            run.push(cur);
+            i++;
+        }
+        if (run.length) {
+            const splitLines = _ntSplitRunIntoLineDivs(run, selContext);
+            const frag = document.createDocumentFragment();
+            splitLines.forEach(div => frag.appendChild(div));
+            editor.insertBefore(frag, run[0]);
+            run.forEach(r => r.remove());
             changed = true;
         }
+    }
+
+    if (selContext && selContext.targetNode && hadSel) {
+        try {
+            const r = document.createRange();
+            r.setStart(selContext.targetNode, Math.min(selContext.anchorOffset, selContext.targetNode.length));
+            r.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(r);
+        } catch {}
     }
     return changed;
 }
@@ -6734,7 +6850,9 @@ function renderNotes() {
                         }
                     });
                     // Order: valid (green) → unchecked (white) → unknown (yellow) → dead (red)
-                    editor.innerHTML = [...valid, ...unchecked, ...yellowUnknown, ...dead].join('<br>');
+                    editor.innerHTML = [...valid, ...unchecked, ...yellowUnknown, ...dead]
+                        .map(l => `<div class="nt-line">${l || '<br>'}</div>`)
+                        .join('');
                     _saveActiveTab();
                     const tab = _getActiveNoteTab();
                     if (tab) tab.content = editor.innerHTML;

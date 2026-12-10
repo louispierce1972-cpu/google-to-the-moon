@@ -1,7 +1,8 @@
 /* ═══════════════════════════════════════════════════════════════════
- * TOP NAV CORE — Day-weighted Top 5 sidebar sections tracker (no DOM).
- * Tracks per-day navigation hits and ranks up to MAX_TOP sections
- * with exponential recency decay across recent days.
+ * TOP NAV CORE — Daily & 7-day Top 5 sidebar sections tracker (no DOM).
+ * Tracks per-day navigation hits and ranks up to MAX_TOP sections.
+ * Default 'today' mode puts today's clicks strictly first (daily mini-stats)
+ * and optionally backfills remaining slots (<5) from recent days.
  * ═══════════════════════════════════════════════════════════════════ */
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -10,10 +11,12 @@
     'use strict';
 
     const STORAGE_KEY = 'ct_nav_usage_v1';
+    const MODE_STORAGE_KEY = 'ct_nav_top_mode_v1';
     const MAX_TOP = 5;
     const WINDOW_DAYS = 14;
+    const WEEK_DAYS = 7;
     const RETENTION_DAYS = 30;
-    const DAY_DECAY = 0.85;
+    const DAY_DECAY = 0.7;
     const MS_PER_DAY = 86400000;
 
     function formatDayKey(date) {
@@ -99,8 +102,11 @@
         const opts = options || {};
         const now = opts.now instanceof Date ? opts.now : new Date(opts.now || Date.now());
         const todayKey = formatDayKey(now);
+        const mode = opts.mode === '7d' ? '7d' : 'today';
         const limit = Number.isFinite(opts.limit) ? Math.max(0, opts.limit) : MAX_TOP;
-        const windowDays = Number.isFinite(opts.windowDays) ? Math.max(1, opts.windowDays) : WINDOW_DAYS;
+        const windowDays = Number.isFinite(opts.windowDays)
+            ? Math.max(1, opts.windowDays)
+            : (mode === '7d' ? WEEK_DAYS : WINDOW_DAYS);
         const decay = Number.isFinite(opts.decay) ? opts.decay : DAY_DECAY;
         const allowed = opts.allowedViews;
         const orderMap = new Map();
@@ -124,11 +130,13 @@
                     score: 0,
                     totalCount: 0,
                     todayCount: 0,
+                    weekCount: 0,
                     lastAt: norm.lastAt[view] || 0,
                 };
                 prev.score += count * weight;
                 prev.totalCount += count;
                 if (age === 0) prev.todayCount += count;
+                if (age < WEEK_DAYS) prev.weekCount += count;
                 agg.set(view, prev);
             });
         });
@@ -136,15 +144,26 @@
         return [...agg.values()]
             .filter(item => item.score > 0)
             .sort((a, b) => {
-                const diffScore = b.score - a.score;
-                if (Math.abs(diffScore) > 1e-9) return diffScore;
-                if (b.todayCount !== a.todayCount) return b.todayCount - a.todayCount;
+                if (mode === 'today') {
+                    // Today's clicks strictly lead today's mini-stats; prior days fill remaining slots.
+                    if (b.todayCount !== a.todayCount) return b.todayCount - a.todayCount;
+                    const diffScore = b.score - a.score;
+                    if (Math.abs(diffScore) > 1e-9) return diffScore;
+                } else {
+                    if (b.weekCount !== a.weekCount) return b.weekCount - a.weekCount;
+                    if (b.todayCount !== a.todayCount) return b.todayCount - a.todayCount;
+                }
                 if (b.lastAt !== a.lastAt) return b.lastAt - a.lastAt;
                 const oa = orderMap.has(a.view) ? orderMap.get(a.view) : 999;
                 const ob = orderMap.has(b.view) ? orderMap.get(b.view) : 999;
                 return oa - ob;
             })
-            .slice(0, limit);
+            .slice(0, limit)
+            .map(item => ({
+                ...item,
+                displayCount: mode === '7d' ? item.weekCount : item.todayCount,
+                isToday: item.todayCount > 0,
+            }));
     }
 
     function mergeUsage(baseUsage, incomingUsage, now) {
@@ -171,8 +190,10 @@
 
     return {
         STORAGE_KEY,
+        MODE_STORAGE_KEY,
         MAX_TOP,
         WINDOW_DAYS,
+        WEEK_DAYS,
         RETENTION_DAYS,
         DAY_DECAY,
         formatDayKey,

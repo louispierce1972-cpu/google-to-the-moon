@@ -22,43 +22,61 @@ test('recordVisit increments counts per day and ignores disallowed views', () =>
     assert.strictEqual(u.days['2026-12-10']['unknown-view'], undefined);
 });
 
-test('computeTopSections ranks by daily recency-weighted frequency and caps at 5', () => {
-    const now = new Date('2026-12-10T15:00:00');
+test('today mode puts today clicks strictly first (e.g. 15 parser today beats 30 notes yesterday) and caps at 5', () => {
+    const now = new Date('2026-12-11T15:00:00');
     const usage = {
         days: {
             '2026-12-10': {
-                notes: 5,
-                'new-cards': 3,
-                'gen-creditcard': 2,
-                domain: 1,
-                vault: 1,
-                checker: 1,
+                notes: 30,
+                prompts: 5,
+                vault: 4,
             },
-            '2026-12-09': {
-                'new-cards': 2,
-                prompts: 2,
+            '2026-12-11': {
+                'new-cards': 15,
+                domain: 3,
+                checker: 2,
+                'gen-creditcard': 1,
             },
         },
         lastAt: {
             notes: 100,
+            prompts: 110,
+            vault: 120,
             'new-cards': 200,
-            'gen-creditcard': 300,
-            prompts: 150,
-            domain: 400,
-            vault: 350,
-            checker: 250,
+            domain: 210,
+            checker: 220,
+            'gen-creditcard': 230,
         },
     };
-    const top = T.computeTopSections(usage, { now });
+    const top = T.computeTopSections(usage, { now, mode: 'today' });
     assert.strictEqual(top.length, 5);
-    assert.strictEqual(top[0].view, 'notes');       // 5.0
-    assert.strictEqual(top[1].view, 'new-cards');   // 3 + 2*0.85 = 4.7
-    assert.strictEqual(top[2].view, 'gen-creditcard'); // 2.0
-    assert.strictEqual(top[3].view, 'prompts');     // 2*0.85 = 1.7
-    assert.strictEqual(top[4].view, 'domain');      // 1.0 (latest lastAt among 1.0 ties)
+    assert.strictEqual(top[0].view, 'new-cards');
+    assert.strictEqual(top[0].displayCount, 15);
+    assert.strictEqual(top[1].view, 'domain');
+    assert.strictEqual(top[2].view, 'checker');
+    assert.strictEqual(top[3].view, 'gen-creditcard');
+    assert.strictEqual(top[4].view, 'notes'); // backfills 5th slot from yesterday
+    assert.strictEqual(top[4].displayCount, 0);
+    assert.strictEqual(top[4].isToday, false);
 });
 
-test('computeTopSections adapts as days pass and drops expired days outside window', () => {
+test('7d mode ranks by 7-day total counts across days', () => {
+    const now = new Date('2026-12-11T15:00:00');
+    const usage = {
+        days: {
+            '2026-12-10': { notes: 20, domain: 2 },
+            '2026-12-11': { 'new-cards': 15, notes: 2 },
+        },
+        lastAt: { notes: 300, 'new-cards': 200, domain: 100 },
+    };
+    const top = T.computeTopSections(usage, { now, mode: '7d' });
+    assert.strictEqual(top[0].view, 'notes');
+    assert.strictEqual(top[0].displayCount, 22);
+    assert.strictEqual(top[1].view, 'new-cards');
+    assert.strictEqual(top[1].displayCount, 15);
+});
+
+test('computeTopSections drops expired days outside window', () => {
     const usage = {
         days: {
             '2026-11-20': { checker: 50 }, // 20 days ago -> outside 14-day window
