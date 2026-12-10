@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="docs-records.css?v=6">
     <link rel="stylesheet" href="tokens.css?v=1">
     <link rel="stylesheet" href="components.css?v=1">
-    <link rel="stylesheet" href="theme.css?v=12">
+    <link rel="stylesheet" href="theme.css?v=13">
     <link rel="stylesheet" href="vault.css?v=3">
 </head>
 <body>
@@ -38,6 +38,11 @@
                 <div id="global-search-results" class="global-search-results hidden"></div>
             </div>
             <div class="tn-tabs" id="tn-tabs">
+                <div class="tn-group-label tn-top-label" id="tn-top-label" title="Top 5 most used sections over recent days">Top Sections</div>
+                <div class="tn-top-list" id="tn-top-list">
+                    <div class="tn-top-empty">Top 5 appear as you navigate</div>
+                </div>
+
                 <div class="tn-group-label">Cards</div>
                 <a class="tn-tab active" data-view="all-cards" href="#workspace" title="Workspace"><svg class="tn-ico" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg><span class="tn-label">Workspace</span></a>
                 <a class="tn-tab" data-view="new-cards" href="#parser" title="Parser"><svg class="tn-ico" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h14l-5.5 6.5V16l-3-1.5v-4z"/></svg><span class="tn-label">Parser</span></a>
@@ -730,7 +735,13 @@
     <script src="stock-core.js?v=1"></script>
     <script src="find-cards.js?v=2"></script>
 <script src="docs-core.js?v=5"></script>
-    <script src="app.js?v=83"></script>
+    <script src="top-nav-core.js?v=1"></script>
+    <script src="domain-data-names.js?v=1"></script>
+    <script src="domain-data-1.js?v=1"></script>
+    <script src="domain-data-2.js?v=1"></script>
+    <script src="domain-core.js?v=1"></script>
+    <script src="domain.js?v=1"></script>
+    <script src="app.js?v=84"></script>
     <script src="minic-core.js?v=1"></script>
     <script src="minic.js?v=5"></script>
     <script src="bin-tester.js?v=1"></script>
@@ -738,7 +749,7 @@
     <script src="creditcard-gen.js?v=13"></script>
     <script src="bankstatement-core.js?v=3"></script>
     <script src="bankstatement-gen.js?v=13"></script>
-    <script src="nav-shell.js?v=2"></script>
+    <script src="nav-shell.js?v=3"></script>
     <script src="vault-core.js?v=3"></script>
     <script src="vault.js?v=5"></script>
     <script src="export-core.js?v=3"></script>

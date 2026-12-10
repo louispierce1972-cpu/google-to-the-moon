@@ -358,6 +358,9 @@ function save() {
         localStorage.setItem('ct_prompts_active', STATE.promptsActiveTab || '');
         localStorage.setItem('ct_bin_db_merchants', JSON.stringify(STATE.binDbMerchants || []));
         localStorage.setItem('ct_bin_db_archived', JSON.stringify(STATE.binDbArchivedBatches || []));
+        if (window.TopNavCore && STATE._navUsage) {
+            localStorage.setItem(window.TopNavCore.STORAGE_KEY, JSON.stringify(STATE._navUsage));
+        }
 
         saveBinCache();
     } catch (e) {
@@ -438,6 +441,11 @@ function load() {
         // Load archived batches
         const binDbArchRaw = localStorage.getItem('ct_bin_db_archived');
         if (binDbArchRaw) STATE.binDbArchivedBatches = JSON.parse(binDbArchRaw);
+        // Load sidebar Top Sections usage
+        if (window.TopNavCore) {
+            const navRaw = localStorage.getItem(window.TopNavCore.STORAGE_KEY);
+            STATE._navUsage = window.TopNavCore.normalizeUsage(navRaw ? JSON.parse(navRaw) : null);
+        }
 
     } catch (e) {
         console.error('Load error:', e);
@@ -862,7 +870,69 @@ function getCountColor(count) {
 
 function renderSidebar() { renderTopNav(); }
 
+function _getSidebarCatalog() {
+    const order = [];
+    const byView = new Map();
+    document.querySelectorAll('#tn-tabs > .tn-tab[data-view]').forEach(tab => {
+        const view = tab.dataset.view;
+        if (!view || byView.has(view)) return;
+        const ico = tab.querySelector('.tn-ico');
+        const lbl = tab.querySelector('.tn-label');
+        order.push(view);
+        byView.set(view, {
+            view,
+            href: tab.getAttribute('href') || ('#' + (VIEW_TO_HASH[view] || view)),
+            title: tab.getAttribute('title') || (lbl ? lbl.textContent.trim() : view),
+            label: lbl ? lbl.textContent.trim() : view,
+            iconHtml: ico ? ico.outerHTML : '',
+        });
+    });
+    return { order, byView };
+}
+
+let _lastNavTrack = { view: '', at: 0 };
+
+function recordNavUsage(view, fromSidebarClick) {
+    if (!STATE._navBooted || !window.TopNavCore || !view) return;
+    const nowMs = Date.now();
+    // Prevent accidental rapid double-clicks on the same tab from inflating counts
+    if (fromSidebarClick && _lastNavTrack.view === view && (nowMs - _lastNavTrack.at) < 800) return;
+    const catalog = _getSidebarCatalog();
+    if (!catalog.byView.has(view)) return;
+    STATE._navUsage = window.TopNavCore.recordVisit(STATE._navUsage, view, {
+        allowedViews: new Set(catalog.order),
+        now: new Date(nowMs),
+    });
+    _lastNavTrack = { view, at: nowMs };
+    try {
+        localStorage.setItem(window.TopNavCore.STORAGE_KEY, JSON.stringify(STATE._navUsage));
+    } catch (e) { }
+}
+
+function renderTopSections() {
+    const listEl = document.getElementById('tn-top-list');
+    if (!listEl || !window.TopNavCore) return;
+    const catalog = _getSidebarCatalog();
+    const topItems = window.TopNavCore.computeTopSections(STATE._navUsage, {
+        allowedViews: new Set(catalog.order),
+        canonicalOrder: catalog.order,
+        limit: window.TopNavCore.MAX_TOP,
+    });
+
+    if (topItems.length === 0) {
+        listEl.innerHTML = '<div class="tn-top-empty">Top 5 appear as you navigate</div>';
+        return;
+    }
+
+    listEl.innerHTML = topItems.map(item => {
+        const meta = catalog.byView.get(item.view);
+        if (!meta) return '';
+        return `<a class="tn-tab tn-top-tab" data-view="${meta.view}" data-top-view="${meta.view}" href="${meta.href}" title="${meta.title} (${item.totalCount})">${meta.iconHtml}<span class="tn-label">${meta.label}</span><span class="tn-top-hits">${item.totalCount}</span></a>`;
+    }).join('');
+}
+
 function renderTopNav() {
+    renderTopSections();
     document.querySelectorAll('.tn-tab').forEach(tab => {
         tab.classList.toggle('active', tab.dataset.view === STATE.currentView);
     });
@@ -870,12 +940,12 @@ function renderTopNav() {
     if (badge) badge.textContent = STATE.trash.length || '';
 }
 
-// Top nav tab clicks (anchor tags — prevent default to avoid double hash update)
-document.querySelectorAll('.tn-tab').forEach(tab => {
-    tab.addEventListener('click', (e) => {
-        e.preventDefault();
-        navigate(tab.dataset.view);
-    });
+// Top nav tab clicks (delegated so dynamically rendered Top Sections work identically)
+document.getElementById('tn-tabs')?.addEventListener('click', (e) => {
+    const tab = e.target.closest('.tn-tab');
+    if (!tab || !tab.dataset.view) return;
+    e.preventDefault();
+    navigate(tab.dataset.view, { trackVisit: true });
 });
 
 // Country dropdown removed — unified workspace
@@ -4610,363 +4680,11 @@ function _ckSaveInput() {
 }
 
 
-// ──── DOMAIN MODULE — Japan Profile Generator ────
+// ──── DOMAIN MODULE — Multi-Country Google-Address Profile Generator ────
 function renderDomain() {
-    const area = document.getElementById('content-area');
-
-    // ── DATA POOLS (Hokkaido only — real addresses & ZIP codes) ──
-    const FIRST_NAMES = [
-        'AKITO', 'HARUTO', 'REN', 'YUTO', 'SORA', 'KAITO', 'HIROSHI', 'TAKESHI', 'RYOTA', 'KENJI',
-        'DAIKI', 'NAOKI', 'SHOTA', 'YUKI', 'KENTA', 'MASARU', 'TOSHIRO', 'SHIN', 'KAZUYA', 'NOBORU',
-        'AKIRA', 'MAKOTO', 'SATOSHI', 'YUSEI', 'HAYATO', 'RIKU', 'MINATO', 'SOUTA', 'ASAHI', 'HINATA',
-        'TAIGA', 'YAMATO', 'ITSUKI', 'AOI', 'HARU', 'KAI', 'SHINJI', 'TSUBASA', 'KOKI', 'REI'
-    ];
-    const LAST_NAMES = [
-        'TANAKA', 'SUZUKI', 'TAKAHASHI', 'WATANABE', 'SATO', 'ITO', 'YAMAMOTO', 'NAKAMURA', 'KOBAYASHI', 'KATO',
-        'YOSHIDA', 'YAMADA', 'SASAKI', 'YAMAGUCHI', 'MATSUMOTO', 'INOUE', 'KIMURA', 'SHIMIZU', 'HAYASHI', 'SAITO',
-        'SAGURO', 'OKAZAKI', 'UEDA', 'FUJITA', 'OGAWA', 'HASEGAWA', 'MURAKAMI', 'KONDOH', 'ISHIKAWA', 'MAEDA',
-        'OKADA', 'NISHIMURA', 'MORITA', 'ENDO', 'AOKI', 'IKEDA', 'SAKAMOTO', 'HASHIMOTO', 'NOGUCHI', 'KAWAMURA'
-    ];
-    const BIZ_FIRST = [
-        'Hokkai', 'Yukimura', 'Sapporo', 'Otaru', 'Kamui', 'Tokachi', 'Shiretoko', 'Niseko', 'Furano', 'Asahiyama',
-        'Kitami', 'Rumoi', 'Kushiro', 'Taisetsu', 'Sorachi', 'Ishikari', 'Hidaka', 'Kamikawa', 'Iburi', 'Oshima'
-    ];
-    const BIZ_SECOND = [
-        'Digital', 'Works', 'Web', 'Creative', 'Studio', 'Office', 'Solutions', 'Tech', 'Labs', 'Media',
-        'Nexus', 'Systems', 'Cloud', 'Logic', 'Hub', 'Bridge', 'Link', 'Net', 'Point', 'Core'
-    ];
-    const BIZ_SUFFIX = ['JP', 'Japan', 'Co', 'Inc', ''];
-
-    // Real Hokkaido addresses: street + city/ward + ZIP code (all verified)
-    const HOKKAIDO_ADDRESSES = [
-        // Sapporo — Chuo-ku
-        { street: 'Kita 1-jo Nishi 2-chome', city: 'Chuo-ku, Sapporo-shi', zip: '060-0001' },
-        { street: 'Kita 2-jo Nishi 3-chome', city: 'Chuo-ku, Sapporo-shi', zip: '060-0002' },
-        { street: 'Kita 3-jo Nishi 4-chome', city: 'Chuo-ku, Sapporo-shi', zip: '060-0003' },
-        { street: 'Kita 4-jo Nishi 5-chome', city: 'Chuo-ku, Sapporo-shi', zip: '060-0004' },
-        { street: 'Kita 5-jo Nishi 2-chome 5', city: 'Chuo-ku, Sapporo-shi', zip: '060-0005' },
-        { street: 'Odori Nishi 3-chome 6', city: 'Chuo-ku, Sapporo-shi', zip: '060-0042' },
-        { street: 'Odori Nishi 4-chome 1', city: 'Chuo-ku, Sapporo-shi', zip: '060-0042' },
-        { street: 'Minami 1-jo Nishi 5-chome', city: 'Chuo-ku, Sapporo-shi', zip: '060-0061' },
-        { street: 'Minami 1-jo Nishi 6-chome 20-1', city: 'Chuo-ku, Sapporo-shi', zip: '060-0061' },
-        { street: 'Minami 2-jo Nishi 3-chome', city: 'Chuo-ku, Sapporo-shi', zip: '060-0062' },
-        { street: 'Minami 3-jo Nishi 4-chome', city: 'Chuo-ku, Sapporo-shi', zip: '060-0063' },
-        { street: 'Minami 4-jo Nishi 4-chome 1', city: 'Chuo-ku, Sapporo-shi', zip: '060-0064' },
-        // Sapporo — Kita-ku
-        { street: 'Kita 7-jo Nishi 2-chome', city: 'Kita-ku, Sapporo-shi', zip: '060-0807' },
-        { street: 'Kita 8-jo Nishi 3-chome 28', city: 'Kita-ku, Sapporo-shi', zip: '060-0808' },
-        { street: 'Kita 9-jo Nishi 4-chome', city: 'Kita-ku, Sapporo-shi', zip: '060-0809' },
-        { street: 'Kita 10-jo Nishi 3-chome', city: 'Kita-ku, Sapporo-shi', zip: '001-0010' },
-        { street: 'Kita 12-jo Nishi 4-chome 1-1', city: 'Kita-ku, Sapporo-shi', zip: '001-0012' },
-        { street: 'Shinoro 2-jo 5-chome', city: 'Kita-ku, Sapporo-shi', zip: '002-8021' },
-        // Sapporo — Toyohira-ku
-        { street: 'Tsukisamu Higashi 1-jo 9-chome', city: 'Toyohira-ku, Sapporo-shi', zip: '062-0051' },
-        { street: 'Hiragishi 3-jo 5-chome 1-27', city: 'Toyohira-ku, Sapporo-shi', zip: '062-0933' },
-        // Sapporo — Shiroishi-ku
-        { street: 'Nango-dori 1-chome Kita 4-1', city: 'Shiroishi-ku, Sapporo-shi', zip: '003-0023' },
-        { street: 'Hondori 14-chome Kita 1-3', city: 'Shiroishi-ku, Sapporo-shi', zip: '003-0027' },
-        // Sapporo — Nishi-ku
-        { street: 'Kotoni 2-jo 1-chome', city: 'Nishi-ku, Sapporo-shi', zip: '063-0812' },
-        { street: 'Hassamu 6-jo 2-chome', city: 'Nishi-ku, Sapporo-shi', zip: '063-0826' },
-        // Asahikawa
-        { street: 'Miyashita-dori 7-chome', city: 'Asahikawa-shi', zip: '070-0030' },
-        { street: '1-jo-dori 8-chome', city: 'Asahikawa-shi', zip: '070-0031' },
-        { street: '3-jo-dori 6-chome', city: 'Asahikawa-shi', zip: '070-0033' },
-        // Hakodate
-        { street: 'Wakamatsu-cho 33-6', city: 'Hakodate-shi', zip: '040-0063' },
-        { street: 'Suehiro-cho 14-12', city: 'Hakodate-shi', zip: '040-0053' },
-        { street: 'Motomachi 12-18', city: 'Hakodate-shi', zip: '040-0054' },
-        // Otaru
-        { street: 'Ironai 1-chome 1-1', city: 'Otaru-shi', zip: '047-0031' },
-        { street: 'Inaho 2-chome 22-1', city: 'Otaru-shi', zip: '047-0032' },
-        // Obihiro
-        { street: 'Nishi 2-jo Minami 12-chome', city: 'Obihiro-shi', zip: '080-0012' },
-        { street: 'Odori Minami 7-chome 15', city: 'Obihiro-shi', zip: '080-0010' },
-        // Kushiro
-        { street: 'Kita-Odori 1-chome 2', city: 'Kushiro-shi', zip: '085-0015' },
-        { street: 'Saiwai-cho 9-chome 1', city: 'Kushiro-shi', zip: '085-0017' },
-    ];
-
-    // Real Sapporo buildings / landmarks
-    const BUILDINGS = [
-        'Sapporo Ekimae-dori Building', 'JR Tower Office Sapporo', 'Sapporo Factory',
-        'Hokkaido Keizai Center', 'Sapporo Grand Hotel Annex', 'Odori Bus Center Building',
-        'Sapporo Tokyu Building', 'Norubesa Building', 'Tanuki-koji 2F',
-        'Hokkaido Building', 'Sapporo Stellar Place', 'APIA Shopping Mall',
-        'Pole Town Underground', 'Sapporo TV Tower Side', 'Akarenga Terrace',
-        'Sapporo ESTA Building', 'Daimaru Sapporo Building', 'Mitsui Garden Hotel',
-        'Cross Hotel Sapporo Annex', 'Sapporo Central Building'
-    ];
-
-    const DOM_PREFIXES = [
-        'hokkaidovault', 'sapporofield', 'kamuilogic', 'tokachinet', 'otaruworks', 'nisekohub',
-        'furanolabs', 'asahicloud', 'kushirotech', 'hidakalink', 'sorachicore', 'ishikarinova',
-        'shiretokobright', 'taisetsuzn', 'iburigate', 'oshimacraft', 'rumoimark', 'kitaminet',
-        'hokkaiworks', 'yukibridge'
-    ];
-    const DOM_SUFFIXES = ['21', '337', '4082', '59', '1706', '803', '247', '55', '9021', '612', '78', '3301'];
-
-    function rnd(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
-    function rndNum(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
-
-    function genProfile() {
-        const bizFirst = rnd(BIZ_FIRST);
-        const bizSecond = rnd(BIZ_SECOND);
-        const bizSuffix = rnd(BIZ_SUFFIX);
-        const bizName = [bizFirst, bizSecond, bizSuffix].filter(Boolean).join(' ');
-
-        // Domain: just name, no extension
-        const domainName = rnd(DOM_PREFIXES) + rnd(DOM_SUFFIXES);
-
-        // Pick a real address (street + city + zip all match)
-        const addr = rnd(HOKKAIDO_ADDRESSES);
-        const building = rnd(BUILDINGS);
-        // Phone: Sapporo area code 011
-        const phone = `11${rndNum(1000000, 9999999)}`;
-        const firstName = rnd(FIRST_NAMES);
-        const lastName = rnd(LAST_NAMES);
-
-        return {
-            bizName, domain: domainName,
-            street: addr.street, building: building,
-            city: addr.city, pref: 'Hokkaido', postal: addr.zip,
-            phone, firstName, lastName,
-            username: 'admin',
-            password: 'ASwsx23$#$23x'
-        };
+    if (window.DomainUI && typeof window.DomainUI.render === 'function') {
+        window.DomainUI.render();
     }
-
-    function genNames() {
-        const names = [];
-        const used = new Set();
-        while (names.length < 9) {
-            const f = rnd(FIRST_NAMES);
-            const l = rnd(LAST_NAMES);
-            const key = f + ' ' + l;
-            if (!used.has(key)) { used.add(key); names.push({ first: f, last: l }); }
-        }
-        return names;
-    }
-
-    // Init state
-    if (!STATE._domProfile) STATE._domProfile = genProfile();
-    if (!STATE._domNames) STATE._domNames = genNames();
-    if (typeof STATE._domCleanerInput === 'undefined') STATE._domCleanerInput = '';
-    if (typeof STATE._domCleanerOutput === 'undefined') STATE._domCleanerOutput = '';
-
-    const p = STATE._domProfile;
-    const names = STATE._domNames;
-
-    function row(label, value) {
-        return `<div class="dom-row">
-            <span class="dom-label">${label}</span>
-            <span class="dom-value" data-copy="${value.replace(/"/g, '&quot;')}">${value}</span>
-        </div>`;
-    }
-
-    area.innerHTML = `
-        <div class="dom-page">
-            <!-- COLUMN 1: Profile Generator -->
-            <div class="dom-col dom-col-profile">
-                <div class="dom-toolbar">
-                    <button class="dom-btn dom-btn-gen" id="dom-generate">⚡ Generate</button>
-                    <button class="dom-btn dom-btn-pref" disabled style="opacity:.6;cursor:default">🏔️ Hokkaido</button>
-                    <button class="dom-btn dom-btn-copy" id="dom-copy-all">📋 Copy All</button>
-                </div>
-                <div class="dom-block">
-                    ${row('Business Name', p.bizName)}
-                    ${row('Domain', p.domain)}
-                    <div class="dom-divider"></div>
-                    ${row('Street Address', p.street)}
-                    ${row('Street Address Line 2', p.building)}
-                    ${row('City', p.city)}
-                    ${row('Prefecture', p.pref)}
-                    ${row('Postal Code', p.postal)}
-                    ${row('Phone', p.phone)}
-                    <div class="dom-divider"></div>
-                    ${row('First Name', p.firstName)}
-                    ${row('Last Name', p.lastName)}
-                    <div class="dom-divider"></div>
-                    ${row('Username', p.username)}
-                    ${row('Password', p.password)}
-                    ${row('Confirm Password', p.password)}
-                </div>
-            </div>
-
-            <!-- COLUMN 2: Names Generator -->
-            <div class="dom-col dom-col-names">
-                <div class="dom-names-header">
-                    <span class="dom-names-title">Names</span>
-                    <button class="dom-btn dom-btn-regen" id="dom-regen-names">↻ Regen</button>
-                </div>
-                <div class="dom-names-list">
-                    ${names.map((n, i) => `<div class="dom-name-row">
-                        <span class="dom-name-idx">${i + 1}.</span>
-                        <span class="dom-name-part" data-copy="${n.first}">${n.first}</span>
-                        <span class="dom-name-part" data-copy="${n.last}">${n.last}</span>
-                    </div>`).join('')}
-                </div>
-            </div>
-
-            <!-- COLUMN 3: Workspace Cleaner -->
-            <div class="dom-col dom-col-cleaner">
-                <div class="dom-names-header">
-                    <span class="dom-names-title">Workspace Cleaner</span>
-                    <button class="dom-btn dom-btn-gen" id="dom-clean-btn">⚡ Clean</button>
-                </div>
-                <textarea id="dom-cleaner-input" class="dom-cleaner-ta" placeholder="Paste Google Workspace output here...">${STATE._domCleanerInput.replace(/</g, '&lt;')}</textarea>
-                <div class="dom-cleaner-out-wrap">
-                    <div class="dom-cleaner-out" id="dom-cleaner-output">${STATE._domCleanerOutput ? STATE._domCleanerOutput : '<span class="dom-cleaner-ph">login:password lines appear here</span>'}</div>
-                    <button class="dom-btn dom-btn-copy dom-cleaner-copy-btn" id="dom-copy-clean" style="${STATE._domCleanerOutput ? '' : 'display:none'}">📋 Copy</button>
-                </div>
-            </div>
-        </div>
-    `;
-
-    // ── Copy helpers ──
-    function flashCopy(el) {
-        el.classList.add('dom-copied');
-        setTimeout(() => el.classList.remove('dom-copied'), 600);
-    }
-
-    // Profile values — click to copy
-    area.querySelectorAll('.dom-value').forEach(el => {
-        el.addEventListener('click', () => {
-            navigator.clipboard.writeText(el.dataset.copy);
-            flashCopy(el);
-            toast('Copied: ' + (el.dataset.copy.length > 40 ? el.dataset.copy.slice(0, 40) + '…' : el.dataset.copy), 'success');
-        });
-    });
-
-    // Names — each part copies separately
-    area.querySelectorAll('.dom-name-part').forEach(el => {
-        el.addEventListener('click', (e) => {
-            e.stopPropagation();
-            navigator.clipboard.writeText(el.dataset.copy);
-            flashCopy(el);
-            toast('Copied: ' + el.dataset.copy, 'success');
-        });
-    });
-
-    // ── Generate ──
-    document.getElementById('dom-generate').onclick = () => {
-        STATE._domProfile = genProfile();
-        STATE._domNames = genNames();
-        renderDomain();
-    };
-
-    // ── Regenerate Names ──
-    document.getElementById('dom-regen-names').onclick = () => {
-        STATE._domNames = genNames();
-        renderDomain();
-    };
-
-    // ── Copy All ──
-    document.getElementById('dom-copy-all').onclick = () => {
-        const all = [
-            `Business Name: ${p.bizName}`,
-            `Domain: ${p.domain}`,
-            `Street Address: ${p.street}`,
-            `Street Address Line 2: ${p.building}`,
-            `City: ${p.city}`,
-            `Prefecture: ${p.pref}`,
-            `Postal Code: ${p.postal}`,
-            `Phone: ${p.phone}`,
-            `First Name: ${p.firstName}`,
-            `Last Name: ${p.lastName}`,
-            `Username: ${p.username}`,
-            `Password: ${p.password}`,
-        ].join('\n');
-        navigator.clipboard.writeText(all);
-        toast('All fields copied', 'success');
-    };
-
-    // ── Cleaner: persist input ──
-    const cleanerInput = document.getElementById('dom-cleaner-input');
-    cleanerInput.addEventListener('input', () => {
-        STATE._domCleanerInput = cleanerInput.value;
-    });
-
-    // ── Cleaner: parse Google Workspace output ──
-    document.getElementById('dom-clean-btn').onclick = () => {
-        const raw = cleanerInput.value.trim();
-        if (!raw) { toast('Paste Workspace text first', 'info'); return; }
-
-        const lines = raw.split('\n').map(l => l.trim());
-        const accounts = [];
-        let i = 0;
-        while (i < lines.length) {
-            const line = lines[i];
-            // Look for "Username" label
-            if (/^username$/i.test(line)) {
-                const login = (lines[i + 1] || '').trim();
-                // Find next "Password" label
-                let passLine = '';
-                for (let j = i + 2; j < Math.min(i + 5, lines.length); j++) {
-                    if (/^password$/i.test(lines[j])) {
-                        passLine = (lines[j + 1] || '').trim();
-                        i = j + 2;
-                        break;
-                    }
-                }
-                if (login && passLine) {
-                    accounts.push({ login, password: passLine });
-                } else {
-                    i++;
-                }
-            } else {
-                i++;
-            }
-        }
-
-        if (accounts.length === 0) {
-            toast('No accounts found', 'error');
-            return;
-        }
-
-        // Build numbered output
-        const outHtml = accounts.map((a, idx) => {
-            return `<div class="dom-clean-line" data-copy="${a.login}\n${a.password}"><span class="dom-clean-idx">${idx + 1}.</span><span class="dom-clean-login">${a.login}</span><br><span class="dom-clean-idx"></span><span class="dom-clean-pass">${a.password}</span></div>`;
-        }).join('');
-
-        const outEl = document.getElementById('dom-cleaner-output');
-        outEl.innerHTML = outHtml;
-
-        // Build plain text for copy-all
-        STATE._domCleanerParsed = accounts.map((a, idx) => `${idx + 1}. ${a.login}\n   ${a.password}`).join('\n');
-        STATE._domCleanerOutput = outHtml;
-
-        document.getElementById('dom-copy-clean').style.display = '';
-
-        // Click on each line copies that account
-        outEl.querySelectorAll('.dom-clean-line').forEach(el => {
-            el.addEventListener('click', () => {
-                navigator.clipboard.writeText(el.dataset.copy);
-                flashCopy(el);
-                toast('Copied account', 'success');
-            });
-        });
-
-        toast(`${accounts.length} accounts parsed`, 'success');
-    };
-
-    // ── Cleaner: copy all parsed ──
-    document.getElementById('dom-copy-clean').onclick = () => {
-        if (STATE._domCleanerParsed) {
-            navigator.clipboard.writeText(STATE._domCleanerParsed);
-            toast('All accounts copied', 'success');
-        }
-    };
-
-    // Re-bind click handlers on existing output if present
-    const outEl = document.getElementById('dom-cleaner-output');
-    outEl.querySelectorAll('.dom-clean-line').forEach(el => {
-        el.addEventListener('click', () => {
-            navigator.clipboard.writeText(el.dataset.copy);
-            flashCopy(el);
-            toast('Copied account', 'success');
-        });
-    });
 }
 
 // ──── GOOGLE FORMAT MODULE ────
@@ -7475,7 +7193,11 @@ window.addEventListener('hashchange', () => {
     }
 });
 
-function navigate(view) {
+function navigate(view, opts) {
+    const prevView = STATE.currentView;
+    if (STATE._navBooted && ((opts && opts.trackVisit) || prevView !== view)) {
+        recordNavUsage(view, Boolean(opts && opts.trackVisit));
+    }
     // Auto-save active notes tab before leaving notes view
     if (STATE.currentView === 'notes') {
         const editor = document.getElementById('notes-editor');
@@ -9587,6 +9309,9 @@ function exportFullBackup() {
         gfOctoPrefixCounter: localStorage.getItem('googleFormat_octoPrefixCounter') || '',
         // Parser filters
         parserFilters: JSON.parse(localStorage.getItem('parserFilters') || 'null'),
+        // Sidebar Top Sections usage & Domain selected country
+        navUsage: STATE._navUsage || null,
+        domainCountry: localStorage.getItem('ct_domain_country') || 'JP',
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -9957,6 +9682,14 @@ function importExtras(data) {
     if (data.parserFilters) {
         try { localStorage.setItem('parserFilters', JSON.stringify(data.parserFilters)); } catch { }
     }
+    // Sidebar Top Sections usage & Domain selected country
+    if (data.navUsage && window.TopNavCore) {
+        STATE._navUsage = window.TopNavCore.mergeUsage(STATE._navUsage, data.navUsage);
+        try { localStorage.setItem(window.TopNavCore.STORAGE_KEY, JSON.stringify(STATE._navUsage)); } catch { }
+    }
+    if (data.domainCountry && window.DomainCore) {
+        try { localStorage.setItem(window.DomainCore.STORAGE_COUNTRY_KEY, window.DomainCore.normalizeCountryCode(data.domainCountry)); } catch { }
+    }
 }
 
 function finishImport() {
@@ -10067,6 +9800,7 @@ window.addEventListener('load', function _initNavigation() {
         _applyCheckerSubMode(subMode, subType);
     }
     navigate(hashView || 'all-cards');
+    STATE._navBooted = true;
     // Auto-resolve countries for any 'auto' cards
     autoResolveAllCountries();
 });

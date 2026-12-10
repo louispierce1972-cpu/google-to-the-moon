@@ -15,9 +15,14 @@
         setOpen(!app.classList.contains('nav-open'));
     });
 
-    document.querySelectorAll('.tn-tab').forEach(function (tab) {
-        tab.addEventListener('click', function () { setOpen(false); });
-    });
+    var tabsWrap = document.getElementById('tn-tabs');
+    if (tabsWrap) {
+        tabsWrap.addEventListener('click', function (e) {
+            if (e.target && e.target.closest && e.target.closest('.tn-tab')) {
+                setOpen(false);
+            }
+        });
+    }
 
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && app.classList.contains('nav-open')) setOpen(false);
