@@ -16,6 +16,9 @@
         GB: {
             line2Pool: ['Floor 2', 'Floor 4', 'Suite 301', 'Suite 512', 'Unit 8', 'Office 14'],
             addresses: [
+                { street: '400 Oxford Street', city: 'London', region: 'Greater London', postal: 'W1A 1AB', area: '20' },
+                { street: '87-135 Brompton Road', city: 'London', region: 'Greater London', postal: 'SW1X 7XL', area: '20' },
+                { street: '200 Piccadilly', city: 'London', region: 'Greater London', postal: 'W1J 9HU', area: '20' },
                 { street: '6 Pancras Square', city: 'London', region: 'Greater London', postal: 'N1C 4AG', area: '20' },
                 { street: '1-13 St Giles High Street', city: 'London', region: 'Greater London', postal: 'WC2H 8AG', area: '20' },
                 { street: '123 Buckingham Palace Road', city: 'London', region: 'Greater London', postal: 'SW1W 9SR', area: '20' },
@@ -37,6 +40,7 @@
         DE: {
             line2Pool: ['Etage 3', 'Etage 5', 'Buero 204', 'Aufgang B', 'Haus 2', 'Suite 14'],
             addresses: [
+                { street: 'Tauentzienstrasse 21-24', city: 'Berlin', region: 'Berlin', postal: '10789', area: '30' },
                 { street: 'Tucholskystrasse 2', city: 'Berlin', region: 'Berlin', postal: '10117', area: '30' },
                 { street: 'Friedrichstrasse 148', city: 'Berlin', region: 'Berlin', postal: '10117', area: '30' },
                 { street: 'Unter den Linden 21', city: 'Berlin', region: 'Berlin', postal: '10117', area: '30' },
@@ -56,6 +60,7 @@
         FR: {
             line2Pool: ['Etage 3', 'Etage 5', 'Bureau 204', 'Batiment B', 'Porte 12'],
             addresses: [
+                { street: '40 Boulevard Haussmann', city: 'Paris', region: 'Ile-de-France', postal: '75009', area: '1' },
                 { street: '8 Rue de Londres', city: 'Paris', region: 'Ile-de-France', postal: '75009', area: '1' },
                 { street: '16 Boulevard des Italiens', city: 'Paris', region: 'Ile-de-France', postal: '75009', area: '1' },
                 { street: '52 Avenue des Champs-Elysees', city: 'Paris', region: 'Ile-de-France', postal: '75008', area: '1' },
@@ -347,6 +352,7 @@
         TR: {
             line2Pool: ['Kat: 3, Daire: 8', 'Kat: 5, No: 14', 'B Blok, Kat 4', 'Ofis 302', 'Kat: 2'],
             addresses: [
+                { street: 'Vadi Caddesi No: 2, Levazim', city: 'Besiktas, Istanbul', region: 'Istanbul', postal: '34340', area: '212' },
                 { street: 'Buyukdere Cad. No: 185, Levent', city: 'Sisli, Istanbul', region: 'Istanbul', postal: '34394', area: '212' },
                 { street: 'Istiklal Cad. No: 140, Beyoglu', city: 'Beyoglu, Istanbul', region: 'Istanbul', postal: '34435', area: '212' },
                 { street: 'Bagdat Cad. No: 320, Kadikoy', city: 'Kadikoy, Istanbul', region: 'Istanbul', postal: '34728', area: '216' },
@@ -364,6 +370,7 @@
         UZ: {
             line2Pool: SUITE_CIS,
             addresses: [
+                { street: '7 Botir Zokirov Street', city: 'Shaykhontohur District, Tashkent', region: 'Tashkent', postal: '100011', area: '71' },
                 { street: '107B Amir Temur Avenue', city: 'Yunusabad District, Tashkent', region: 'Tashkent', postal: '100084', area: '71' },
                 { street: '108 Amir Temur Avenue', city: 'Yunusabad District, Tashkent', region: 'Tashkent', postal: '100084', area: '71' },
                 { street: '4 Navoi Avenue', city: 'Shaykhontohur District, Tashkent', region: 'Tashkent', postal: '100011', area: '71' },
@@ -390,6 +397,7 @@
         KG: {
             line2Pool: SUITE_CIS,
             addresses: [
+                { street: '148 Kievskaya Street', city: 'Bishkek', region: 'Bishkek', postal: '720001', area: '312' },
                 { street: '114 Chuy Avenue', city: 'Bishkek', region: 'Bishkek', postal: '720040', area: '312' },
                 { street: '155 Chuy Avenue', city: 'Bishkek', region: 'Bishkek', postal: '720001', area: '312' },
                 { street: '204 Chuy Avenue', city: 'Bishkek', region: 'Bishkek', postal: '720001', area: '312' },
@@ -414,6 +422,8 @@
         KZ: {
             line2Pool: SUITE_CIS,
             addresses: [
+                { street: '111 Dostyk Avenue', city: 'Almaty', region: 'Almaty', postal: '050010', area: '727' },
+                { street: '62 Kabanbai Batyr Avenue', city: 'Astana', region: 'Astana', postal: '010000', area: '7172' },
                 { street: '77 Al-Farabi Avenue', city: 'Almaty', region: 'Almaty', postal: '050040', area: '727' },
                 { street: '115 Abay Avenue', city: 'Almaty', region: 'Almaty', postal: '050008', area: '727' },
                 { street: '240 Nazarbayev Avenue', city: 'Almaty', region: 'Almaty', postal: '050059', area: '727' },

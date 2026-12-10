@@ -62,18 +62,40 @@ test('US, UZ, and KG generate authentic localized addresses, phones, and names',
     assert.ok(/^\d{5}$/.test(us.postal));
     assert.ok(/^\d{10}$/.test(us.phone));
     assert.notStrictEqual(us.phone.slice(3, 6), '555');
+    assert.ok(typeof us.fullAddress === 'string' && /,\s*[A-Z]{2}\s+\d{5}$/.test(us.fullAddress), `Expected US fullAddress with state code, got: ${us.fullAddress}`);
 
     const uz = D.generateProfile('UZ');
     assert.strictEqual(uz.countryCode, 'UZ');
     assert.strictEqual(uz.dial, '998');
     assert.ok(/^\d{6}$/.test(uz.postal));
     assert.ok(/^\d{9}$/.test(uz.phone));
+    assert.ok(uz.fullAddress && uz.fullAddress.includes(uz.street));
 
     const kg = D.generateProfile('KG');
     assert.strictEqual(kg.countryCode, 'KG');
     assert.strictEqual(kg.dial, '996');
     assert.ok(/^\d{6}$/.test(kg.postal));
     assert.ok(/^\d{9}$/.test(kg.phone));
+    assert.ok(kg.fullAddress && kg.fullAddress.includes(kg.street));
+});
+
+test('US pool emphasizes iconic Florida, Los Angeles/CA, NY, Chicago, Texas & major hubs', () => {
+    const part1 = require('./domain-data-1.js');
+    const usAddrs = part1.US.addresses;
+    assert.ok(usAddrs.length >= 60, `Expected >=60 US addresses, got ${usAddrs.length}`);
+    const flCount = usAddrs.filter(a => a.region === 'Florida' && a.stateCode === 'FL').length;
+    const caCount = usAddrs.filter(a => a.region === 'California' && a.stateCode === 'CA').length;
+    const laCount = usAddrs.filter(a => a.city === 'Los Angeles').length;
+    const nyCount = usAddrs.filter(a => a.region === 'New York' && a.stateCode === 'NY').length;
+    assert.ok(flCount >= 12, `Expected >=12 Florida addresses, got ${flCount}`);
+    assert.ok(caCount >= 12 && laCount >= 6, `Expected >=12 CA and >=6 LA addresses, got ${caCount}/${laCount}`);
+    assert.ok(nyCount >= 8, `Expected >=8 NY addresses, got ${nyCount}`);
+    assert.ok(!usAddrs.some(a => a.street === '200 Clarendon Street'), 'Old ambiguous 200 Clarendon Street should be replaced');
+    usAddrs.forEach(a => {
+        assert.ok(/^[A-Z]{2}$/.test(a.stateCode || ''), `Missing valid stateCode on ${a.street}`);
+        assert.ok(/^\d{5}$/.test(a.postal), `Invalid ZIP on ${a.street}`);
+        assert.ok(/^\d{3}$/.test(a.area), `Invalid area code on ${a.street}`);
+    });
 });
 
 test('searchCountries ranks exact ISO codes and Russian/English names accurately', () => {
@@ -94,10 +116,11 @@ test('generateNames generates 9 unique country-appropriate first/last pairs', ()
     });
 });
 
-test('formatProfileCopyText formats country and dynamic region label', () => {
+test('formatProfileCopyText formats country, full address, and dynamic region label', () => {
     const p = D.generateProfile('US');
     const txt = D.formatProfileCopyText(p);
     assert.ok(txt.includes('Country: US (United States)'));
+    assert.ok(txt.includes(`Full Address: ${p.fullAddress}`));
     assert.ok(txt.includes(`State: ${p.pref}`));
     assert.ok(txt.includes(`Postal Code: ${p.postal}`));
 });

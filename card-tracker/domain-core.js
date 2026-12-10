@@ -146,6 +146,29 @@
         return area + tail;
     }
 
+    function formatFullAddress(meta, addr) {
+        if (!addr) return '';
+        const street = String(addr.street || '').trim();
+        const city = String(addr.city || '').trim();
+        const region = String(addr.stateCode || addr.region || '').trim();
+        const postal = String(addr.postal || '').trim();
+        const hasPostal = Boolean(postal && postal !== '00000');
+
+        if (meta && meta.code === 'US' && addr.stateCode) {
+            return `${street}, ${city}, ${addr.stateCode} ${postal}`.trim();
+        }
+        const tailParts = [];
+        if (city) tailParts.push(city);
+        const dupRegion = !region || region.toLowerCase() === city.toLowerCase() || city.toLowerCase().includes(region.toLowerCase());
+        if (!dupRegion) {
+            tailParts.push(hasPostal ? `${region} ${postal}` : region);
+        } else if (hasPostal && tailParts.length) {
+            tailParts[tailParts.length - 1] = `${tailParts[tailParts.length - 1]} ${postal}`;
+        }
+        if (!hasPostal && meta && meta.name) tailParts.push(meta.name);
+        return [street, ...tailParts].filter(Boolean).join(', ');
+    }
+
     function generateProfile(countryCode, rng) {
         const code = normalizeCountryCode(countryCode);
         const meta = getCountryMeta(code);
@@ -175,10 +198,12 @@
             regionLabel: meta.regionLabel || 'Region',
             bizName,
             domain,
+            fullAddress: formatFullAddress(meta, addr),
             street: addr.street,
             building,
             city: addr.city,
             pref: addr.region,
+            stateCode: addr.stateCode || '',
             postal: addr.postal,
             phone,
             firstName,
@@ -217,6 +242,7 @@
             `Country: ${p.countryCode || 'JP'} (${p.countryName || 'Japan'})`,
             `Business Name: ${p.bizName}`,
             `Domain: ${p.domain}`,
+            p.fullAddress ? `Full Address: ${p.fullAddress}` : '',
             `Street Address: ${p.street}`,
             `Street Address Line 2: ${p.building}`,
             `City: ${p.city}`,
@@ -227,7 +253,7 @@
             `Last Name: ${p.lastName}`,
             `Username: ${p.username}`,
             `Password: ${p.password}`,
-        ].join('\n');
+        ].filter(Boolean).join('\n');
     }
 
     return {
@@ -239,6 +265,7 @@
         getFlagEmoji,
         getCountries,
         searchCountries,
+        formatFullAddress,
         generateProfile,
         generateNames,
         formatProfileCopyText,

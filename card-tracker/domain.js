@@ -67,7 +67,7 @@
         const meta = DC.getCountryMeta(countryCode);
         const flag = DC.getFlagEmoji(countryCode);
 
-        if (!STATE._domProfile || STATE._domProfile.countryCode !== countryCode) {
+        if (!STATE._domProfile || STATE._domProfile.countryCode !== countryCode || !STATE._domProfile.fullAddress) {
             STATE._domProfile = DC.generateProfile(countryCode);
         }
         if (!STATE._domNames || STATE._domNamesCountry !== countryCode) {
@@ -120,6 +120,7 @@
                         ${row('Business Name', p.bizName)}
                         ${row('Domain', p.domain)}
                         <div class="dom-divider"></div>
+                        ${row('Full Address (Google)', p.fullAddress || '')}
                         ${row('Street Address', p.street)}
                         ${row('Street Address Line 2', p.building)}
                         ${row('City', p.city)}

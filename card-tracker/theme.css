@@ -135,7 +135,14 @@ input, textarea, pre, code, td, .mono,
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 6px;
     padding: 0 4px 2px;
+}
+.tn-top-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
 }
 .tn-top-title {
     font-size: 10px;
@@ -144,7 +151,8 @@ input, textarea, pre, code, td, .mono,
     text-transform: uppercase;
     color: var(--text-dim);
 }
-.tn-top-mode {
+.tn-top-mode,
+.tn-top-reset {
     padding: 1px 6px;
     border-radius: var(--r-xs);
     border: 1px solid var(--border-default);
@@ -155,9 +163,23 @@ input, textarea, pre, code, td, .mono,
     font-weight: 600;
     cursor: pointer;
     line-height: 1.4;
+    transition: color 120ms, border-color 120ms, background 120ms;
+}
+.tn-top-reset {
+    background: transparent;
+    color: var(--text-dim);
 }
 .tn-top-mode:hover { color: var(--text-primary); border-color: var(--border-hover); }
 .tn-top-mode.is-7d { color: var(--text-primary); background: var(--bg-active); }
+.tn-top-reset:hover:not(:disabled) {
+    color: var(--red);
+    border-color: var(--red-line);
+    background: var(--red-bg);
+}
+.tn-top-reset:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
 .tn-top-list {
     display: flex;
     flex-direction: column;
@@ -405,6 +427,7 @@ button:disabled { cursor: not-allowed; }
 .dom-btn { border-radius: var(--r-sm) !important; }
 .dom-btn-gen, .dom-generate, .dom-clean-btn { background: var(--accent) !important; color: var(--on-accent) !important; border-color: var(--accent) !important; }
 .dom-value, .dom-name-part { cursor: pointer; border-bottom: 1px dotted var(--border-hover); }
+.dom-col-profile .dom-value { word-break: normal; overflow-wrap: anywhere; }
 .dom-value:hover, .dom-name-part:hover { border-bottom-color: var(--text-muted); }
 
 .dom-country-wrap { position: relative; display: inline-flex; }

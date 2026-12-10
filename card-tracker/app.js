@@ -902,6 +902,7 @@ function recordNavUsage(view, fromSidebarClick) {
     if (!catalog.byView.has(view)) return;
     STATE._navUsage = window.TopNavCore.recordVisit(STATE._navUsage, view, {
         allowedViews: new Set(catalog.order),
+        canonicalOrder: catalog.order,
         now: new Date(nowMs),
     });
     _lastNavTrack = { view, at: nowMs };
@@ -913,11 +914,16 @@ function recordNavUsage(view, fromSidebarClick) {
 function renderTopSections() {
     const listEl = document.getElementById('tn-top-list');
     const modeBtn = document.getElementById('tn-top-mode-btn');
+    const resetBtn = document.getElementById('tn-top-reset-btn');
     if (!listEl || !window.TopNavCore) return;
     const mode = STATE._navTopMode === '7d' ? '7d' : 'today';
     if (modeBtn) {
         modeBtn.textContent = mode === '7d' ? '7d' : 'Today';
         modeBtn.classList.toggle('is-7d', mode === '7d');
+    }
+    const hasTrackedDays = Boolean(STATE._navUsage && STATE._navUsage.days && Object.keys(STATE._navUsage.days).length > 0);
+    if (resetBtn) {
+        resetBtn.disabled = !hasTrackedDays;
     }
 
     const catalog = _getSidebarCatalog();
@@ -961,6 +967,17 @@ document.getElementById('tn-top-mode-btn')?.addEventListener('click', (e) => {
     STATE._navTopMode = STATE._navTopMode === '7d' ? 'today' : '7d';
     try { localStorage.setItem(window.TopNavCore.MODE_STORAGE_KEY, STATE._navTopMode); } catch (err) { }
     renderTopNav();
+});
+
+// Top nav counter reset
+document.getElementById('tn-top-reset-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!window.TopNavCore || typeof window.TopNavCore.resetUsage !== 'function') return;
+    STATE._navUsage = window.TopNavCore.resetUsage();
+    _lastNavTrack = { view: '', at: 0 };
+    try { localStorage.setItem(window.TopNavCore.STORAGE_KEY, JSON.stringify(STATE._navUsage)); } catch (err) { }
+    renderTopNav();
+    if (typeof toast === 'function') toast('Top 5 counters reset', 'info');
 });
 
 // Top nav tab clicks (delegated on #top-nav so Top 5 box + main tabs work identically)
@@ -6302,18 +6319,14 @@ function _ntNodeNeedsLineSplit(node) {
     if (node.nodeType !== 1) return false;
     if (node.tagName !== 'DIV' || !node.classList.contains('nt-line')) return true;
     if (node.querySelector('div, p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, section, article')) return true;
+    if (/[\r\n]/.test(node.textContent || '')) return true;
     const brs = node.querySelectorAll('br');
     if (brs.length > 1) return true;
-    if (brs.length === 1 && node.textContent !== '') {
+    if (brs.length === 1 && (node.textContent || '') !== '') {
         const rangeAfter = document.createRange();
         rangeAfter.setStartAfter(brs[0]);
         rangeAfter.setEnd(node, node.childNodes.length);
         if (rangeAfter.toString().length > 0 || rangeAfter.cloneContents().querySelector('br, img')) return true;
-    }
-    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
-    let tn;
-    while ((tn = walker.nextNode())) {
-        if (/[\r\n]/.test(tn.nodeValue || '')) return true;
     }
     return false;
 }
@@ -6473,6 +6486,111 @@ function _buildLineNumsHTML(count, pinnedLines, lineEls) {
         html += `<div class="nl-row${isPinned ? ' nl-pinned' : ''}" data-line="${i}" data-lid="${lid}"${h}><span class="nl-pin">${isPinned ? '\u{1F4CC}' : ''}</span><span class="nl-num">${i}</span></div>`;
     }
     return html;
+}
+
+function _ntStripColorFromEl(root) {
+    if (!root) return;
+    root.querySelectorAll('[style*="color"], font[color]').forEach(el => {
+        if (el.tagName === 'FONT') {
+            el.removeAttribute('color');
+            if (!el.attributes.length) el.replaceWith(...el.childNodes);
+            return;
+        }
+        el.style.removeProperty('color');
+        if (!el.getAttribute('style') || !el.getAttribute('style').trim()) {
+            el.removeAttribute('style');
+        }
+        if (el.tagName === 'SPAN' && !el.attributes.length) {
+            el.replaceWith(...el.childNodes);
+        }
+    });
+}
+
+function _ntRemoveColorInSelection(editor) {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    if (range.collapsed || !editor.contains(range.commonAncestorContainer)) return;
+
+    Array.from(editor.children).forEach(lineEl => {
+        const cmpStart = range.comparePoint(lineEl, 0);
+        const cmpEnd = range.comparePoint(lineEl, lineEl.childNodes.length);
+        if ((cmpStart === 1 && cmpEnd === 1) || (cmpStart === -1 && cmpEnd === -1)) return;
+
+        if (cmpStart === 0 && cmpEnd === 0) {
+            _ntStripColorFromEl(lineEl);
+            if (lineEl.textContent === '' && !lineEl.querySelector('br, img, svg, hr')) {
+                lineEl.innerHTML = '<br>';
+            }
+            return;
+        }
+
+        const fullStart = (cmpStart === 0);
+        const fullEnd = (cmpEnd === 0);
+        const sub = document.createRange();
+        sub.setStart(
+            fullStart ? lineEl : range.startContainer,
+            fullStart ? 0 : range.startOffset
+        );
+        sub.setEnd(
+            fullEnd ? lineEl : range.endContainer,
+            fullEnd ? lineEl.childNodes.length : range.endOffset
+        );
+        if (sub.collapsed) return;
+        if (sub.toString().length === 0 && !sub.cloneContents().querySelector('br, img, svg, hr')) return;
+
+        const frag = sub.extractContents();
+        _ntStripColorFromEl(frag);
+        sub.insertNode(frag);
+        lineEl.querySelectorAll('span, font').forEach(el => {
+            if (el.textContent === '' && !el.querySelector('br, img, svg, hr')) el.remove();
+        });
+        if (lineEl.textContent === '' && !lineEl.querySelector('br, img, svg, hr')) {
+            lineEl.innerHTML = '<br>';
+        }
+    });
+}
+
+function _ntMakeLineEl(frag) {
+    const el = document.createElement('div');
+    el.className = 'nt-line';
+    if (frag) el.appendChild(frag);
+    if (!el.textContent.length && !el.querySelector('br, img, svg, hr')) el.innerHTML = '<br>';
+    return el;
+}
+
+function _ntSplitLineOnShiftEnter(editor) {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !editor.contains(sel.anchorNode)) return;
+    const range = sel.getRangeAt(0);
+    range.deleteContents();
+    const curEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+    const curLineEl = curEl && curEl.closest ? curEl.closest('.nt-line') : null;
+    let newLine;
+
+    if (curLineEl && curLineEl.parentElement === editor) {
+        const tailRange = document.createRange();
+        tailRange.setStart(range.startContainer, range.startOffset);
+        tailRange.setEnd(curLineEl, curLineEl.childNodes.length);
+        newLine = _ntMakeLineEl(tailRange.extractContents());
+        if (!curLineEl.textContent.length && !curLineEl.querySelector('br, img, svg, hr')) curLineEl.innerHTML = '<br>';
+        curLineEl.after(newLine);
+    } else if (editor.children.length === 0) {
+        editor.append(_ntMakeLineEl());
+        newLine = _ntMakeLineEl();
+        editor.append(newLine);
+    } else {
+        newLine = _ntMakeLineEl();
+        const refNode = range.startContainer === editor ? (editor.childNodes[range.startOffset] || null) : null;
+        editor.insertBefore(newLine, refNode);
+    }
+
+    const r = document.createRange();
+    r.setStart(newLine, 0);
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+    editor.dispatchEvent(new Event('input'));
 }
 
 function _rebuildLineNums(editorOrCount) {
@@ -6666,18 +6784,7 @@ function renderNotes() {
             removeBtn.addEventListener('mousedown', (ev) => {
                 ev.preventDefault();
                 editor.focus();
-                document.execCommand('styleWithCSS', false, true);
-                document.execCommand('foreColor', false, '');
-                const selNow = window.getSelection();
-                if (selNow && selNow.rangeCount) {
-                    const range = selNow.getRangeAt(0);
-                    const fragment = range.extractContents();
-                    fragment.querySelectorAll('[style*="color"]').forEach(el => {
-                        el.style.removeProperty('color');
-                        if (!el.style.cssText.trim()) el.replaceWith(...el.childNodes);
-                    });
-                    range.insertNode(fragment);
-                }
+                _ntRemoveColorInSelection(editor);
                 _removeNotesCtxMenu();
                 editor.dispatchEvent(new Event('input'));
             });
@@ -6900,8 +7007,37 @@ function renderNotes() {
         return { line: lines.length, col: lines[lines.length - 1].length };
     }
 
+    let _ntSuppressShiftEnter = false;
     if (editor) {
-        editor.addEventListener('keydown', () => {
+        function _cancelFollowupShiftEnter(e) {
+            if (!_ntSuppressShiftEnter) return false;
+            e.preventDefault();
+            e.stopPropagation();
+            return true;
+        }
+        editor.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' || e.keyCode === 13 || e.which === 13) _cancelFollowupShiftEnter(e);
+        });
+        editor.addEventListener('beforeinput', (e) => {
+            if (!_ntSuppressShiftEnter) return;
+            if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph' ||
+                (e.inputType === 'insertText' && (!e.data || /^[\r\n]+$/.test(e.data)))) {
+                _cancelFollowupShiftEnter(e);
+                _ntSuppressShiftEnter = false;
+            }
+        });
+        editor.addEventListener('textInput', (e) => {
+            if (!_ntSuppressShiftEnter) return;
+            if (!e.data || /^[\r\n]+$/.test(e.data)) _cancelFollowupShiftEnter(e);
+        });
+        editor.addEventListener('keyup', (e) => {
+            if (e.key === 'Enter') _ntSuppressShiftEnter = false;
+        });
+        editor.addEventListener('blur', () => {
+            _ntSuppressShiftEnter = false;
+        });
+
+        editor.addEventListener('keydown', (e) => {
             // Capture BEFORE state for pin shifting
             const text = _getEditorText(editor);
             const kLines = text.split('\n');
@@ -6910,6 +7046,15 @@ function renderNotes() {
             const pos = _getEditorCursorPos();
             _prevCursorLine = pos.line;
             _prevCursorCol = pos.col;
+
+            if (e.key === 'Enter' && e.shiftKey) {
+                _ntSuppressShiftEnter = true;
+                e.preventDefault();
+                e.stopPropagation();
+                _ntSplitLineOnShiftEnter(editor);
+                return;
+            }
+            if (e.key !== 'Shift') _ntSuppressShiftEnter = false;
         });
 
         editor.addEventListener('input', () => {
